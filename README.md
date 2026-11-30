@@ -105,7 +105,9 @@ TokenVane 将 Codex、Claude Code、Antigravity、DeepSeek Harness 和已接入�
 
 技术栈：Tauri 2、Rust、React 19、TypeScript、Vite、Tailwind CSS、Recharts。
 
-需要 Node.js 24.15+、pnpm 10、Rust 稳定版，以及对应平台的 [Tauri 构建依赖](https://v2.tauri.app/start/prerequisites/)。macOS 原生打包需要 Xcode 命令行工具；Windows 原生开发需要 C++ 工具链与 WebView2。
+需要 Node.js 24 LTS（24.15+）或 26+、pnpm 10、Rust 稳定版，以及对应平台的 [Tauri 构建依赖](https://v2.tauri.app/start/prerequisites/)。macOS 原生打包需要 Xcode 命令行工具；Windows 原生开发需要 C++ 工具链与 WebView2。
+
+仓库默认使用 `sccache` 编译缓存。未安装时，先在当前终端将 `RUSTC_WRAPPER` 设为空，再执行开发或构建命令；CI 已配置此项。
 
 ```bash
 git clone https://github.com/lkun45598-lgtm/TokenVane.git

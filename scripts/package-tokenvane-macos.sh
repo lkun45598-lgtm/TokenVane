@@ -28,6 +28,11 @@ export APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
 if [[ "${TOKENVANE_SIGNED_RELEASE:-0}" == 1 && "$APPLE_SIGNING_IDENTITY" == '-' ]]; then
   echo 'A Developer ID identity is required for a signed release.' >&2; exit 1
 fi
+if [[ "$APPLE_SIGNING_IDENTITY" == '-' ]]; then
+  # Tauri treats an existing empty certificate variable as an import request.
+  # An ad-hoc build must not enter certificate import or notarization at all.
+  unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+fi
 pnpm tauri build --target "$target" --bundles app,dmg
 bundle="$repo/src-tauri/target/$target/release/bundle"
 app="$bundle/macos/TokenVane.app"
