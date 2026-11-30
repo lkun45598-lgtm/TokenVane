@@ -1,0 +1,57 @@
+#!/bin/bash
+set -euo pipefail
+
+[[ "$(uname -s)" == Darwin ]] || { echo 'This script must run on macOS.' >&2; exit 1; }
+repo="$(cd -- "$(dirname -- "$0")/.." && pwd)"
+cd "$repo"
+target="${1:-}"
+if [[ -z "$target" ]]; then
+  case "$(uname -m)" in arm64) target=aarch64-apple-darwin;; x86_64) target=x86_64-apple-darwin;; esac
+fi
+case "$target" in
+  aarch64-apple-darwin) arch=arm64; native_arch=arm64;;
+  x86_64-apple-darwin) arch=x64; native_arch=x86_64;;
+  *) echo 'Choose aarch64-apple-darwin or x86_64-apple-darwin.' >&2; exit 1;;
+esac
+version="$(node -p 'JSON.parse(require("fs").readFileSync("src-tauri/tauri.conf.json","utf8")).version')"
+base="TokenVane-${version}-macOS-${arch}"
+output="${TOKENVANE_MAC_OUTPUT_DIR:-$repo/dist-macos}"
+mkdir -p "$output"
+for suffix in zip dmg sha256; do
+  [[ ! -e "$output/$base.$suffix" ]] || { echo "Preserve the existing $base.$suffix and use another output directory." >&2; exit 1; }
+done
+stage="$output/$base"
+[[ ! -e "$stage" ]] || { echo 'Staging directory already exists; choose another output directory.' >&2; exit 1; }
+
+# Development builds are explicitly ad-hoc signed. Release signing is opt-in.
+export APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
+if [[ "${TOKENVANE_SIGNED_RELEASE:-0}" == 1 && "$APPLE_SIGNING_IDENTITY" == '-' ]]; then
+  echo 'A Developer ID identity is required for a signed release.' >&2; exit 1
+fi
+pnpm tauri build --target "$target" --bundles app,dmg
+bundle="$repo/src-tauri/target/$target/release/bundle"
+app="$bundle/macos/TokenVane.app"
+[[ -d "$app" ]] || { echo 'Expected TokenVane.app was not produced.' >&2; exit 1; }
+identifier="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist")"
+binary="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
+[[ "$identifier" == com.ccusage.codex.desktop ]] || { echo 'Application storage identity changed.' >&2; exit 1; }
+[[ "$(/usr/bin/lipo -archs "$app/Contents/MacOS/$binary")" == "$native_arch" ]] || { echo 'Unexpected application architecture.' >&2; exit 1; }
+/usr/bin/codesign --verify --deep --strict "$app"
+if [[ "${TOKENVANE_SIGNED_RELEASE:-0}" == 1 ]]; then
+  /usr/bin/xcrun stapler validate "$app"
+  /usr/sbin/spctl --assess --type execute "$app"
+fi
+
+dmgs=()
+while IFS= read -r path; do dmgs+=("$path"); done < <(/usr/bin/find "$bundle/dmg" -maxdepth 1 -type f -name "TokenVane_${version}_*.dmg")
+[[ "${#dmgs[@]}" == 1 ]] || { echo 'Expected exactly one matching disk image.' >&2; exit 1; }
+mkdir -p "$stage/api-tools"
+/usr/bin/ditto "$app" "$stage/TokenVane.app"
+cp "$repo/LICENSE" "$stage/LICENSE.txt"
+cp "$repo/docs/macos.md" "$stage/使用说明.md"
+cp "$repo/scripts/api_usage_proxy.py" "$repo/scripts/remote_usage_collector.py" "$stage/api-tools/"
+/usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage" "$output/$base.zip"
+cp "${dmgs[0]}" "$output/$base.dmg"
+/usr/bin/hdiutil verify "$output/$base.dmg"
+(cd "$output" && /usr/bin/shasum -a 256 "$base.zip" "$base.dmg" > "$base.sha256")
+printf 'Created %s.zip and %s.dmg\n' "$base" "$base"

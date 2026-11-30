@@ -1,0 +1,20 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm build:web --mode e2e --outDir dist-e2e",
+    "frontendDist": "../dist-e2e"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "security": {
+      "capabilities": [
+        "default",
+        "tray",
+        {
+          "identifier": "e2e",
+          "windows": ["main", "tray"],
+          "permissions": ["wdio:default", "wdio-webdriver:default", "core:window:allow-set-focus", "core:window:allow-set-focusable", "core:window:allow-hide", "core:window:allow-set-theme"]
+        }
+      ]
+    }
+  }
+}
