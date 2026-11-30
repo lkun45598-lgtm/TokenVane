@@ -1,9 +1,10 @@
 import { config as base } from "./wdio.conf";
 import { createTauriCapabilities } from "@wdio/tauri-service";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 
-const binary = resolve(process.env.TOKENVANE_E2E_BINARY ?? (process.platform === "win32" ? "src-tauri/target/x86_64-pc-windows-gnu/debug/codex-usage-desktop.exe" : "src-tauri/target/debug/codex-usage-desktop"));
+const nativeBinary = resolve(`src-tauri/target/debug/codex-usage-desktop${process.platform === "win32" ? ".exe" : ""}`);
+const binary = resolve(process.env.TOKENVANE_E2E_BINARY ?? (process.platform === "win32" && !existsSync(nativeBinary) ? "src-tauri/target/x86_64-pc-windows-gnu/debug/codex-usage-desktop.exe" : nativeBinary));
 const fixture = resolve(".ui-e2e");
 
 export const config: WebdriverIO.Config = {
