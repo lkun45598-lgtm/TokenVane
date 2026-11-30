@@ -1,20 +1,16 @@
 # 本地 Antigravity 用量与额度
 
-分层工作台版：历史 Token 在“总览”及“用量探索 → 本机 → Antigravity”查看；侧栏“Antigravity 额度”专门显示模型可用额度与重置时间。下文的数据读取规则仍适用。
+在“用量统计”选择 Antigravity 客户端，查看历史 Token、缓存读写、趋势、模型和项目。账号额度位于“账号与额度 → Antigravity”。
 
-侧栏打开 **Antigravity**。此页独立统计本机 Antigravity / Antigravity IDE，不加入 Codex 本地用量或服务器总量。
-
-- **本地用量**：总 Token、输出、缓存读写、每日趋势、模型和项目明细。支持日期、模型和项目筛选。
-- **账户额度**：按模型显示剩余比例和重置时间；显示上次成功查询时间。多个模型可能共享额度，不能把这些比例相加，也不能据此推算剩余 Token。
-- 打开本页时刷新，保持本页打开时每五分钟刷新；两个刷新按钮可分别操作。查询额度需要本机 Antigravity 已打开并登录，本地历史用量不需要运行 Antigravity。
+额度按模型显示剩余比例、重置时间和上次成功查询时间。多个模型可能共享额度，比例不能相加，也不能据此推算剩余 Token。查询需要本机 Antigravity 已运行并登录；历史统计不需要运行客户端。
 
 ## 用量来源
 
-默认只读检查当前 Windows 用户的目录：
+默认只读检查当前用户主目录下的记录；Windows 与 macOS 使用相同的相对路径：
 
 ```text
-%USERPROFILE%\.gemini\antigravity\conversations\*.db
-%USERPROFILE%\.gemini\antigravity-ide\conversations\*.db
+~/.gemini/antigravity/conversations/*.db
+~/.gemini/antigravity-ide/conversations/*.db
 ```
 
 使用 SQLite 只读连接和一致性读事务，包含尚在 WAL 中的已提交记录。只查询 `gen_metadata`、`steps.metadata` 和项目元数据；不查询 `step_payload` 或搜索正文表。生成元数据本身是包含其他信息的 Protobuf blob，程序仅提取时间、模型、项目、响应标识和 Token 字段，不展示、另存或上传其中的对话文本。

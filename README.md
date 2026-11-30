@@ -107,6 +107,8 @@ TokenVane 将 Codex、Claude Code、Antigravity、DeepSeek Harness 和已接入�
 
 技术栈：Tauri 2、Rust、React 19、TypeScript、Vite、Tailwind CSS、Recharts。
 
+源码目录：`src/` 为界面与统计逻辑，`src-tauri/` 为原生后端，`e2e/` 为桌面测试，`scripts/` 为采集和打包工具，`docs/` 为使用与开发说明。测试、锁文件和平台配置是可复现构建的一部分。
+
 需要 Node.js 24 LTS（24.15+）或 26+、pnpm 10、Rust 稳定版，以及对应平台的 [Tauri 构建依赖](https://v2.tauri.app/start/prerequisites/)。macOS 原生打包需要 Xcode 命令行工具；Windows 原生开发需要 C++ 工具链与 WebView2。
 
 仓库默认使用 `sccache` 编译缓存。未安装时，先在当前终端将 `RUSTC_WRAPPER` 设为空，再执行开发或构建命令；CI 已配置此项。
@@ -131,10 +133,12 @@ pnpm exec wdio run ./wdio.platform.conf.ts
 
 原生桌面回归通过 WDIO 启动真实 Tauri 应用，并使用隔离的合成数据。macOS 工作流还验证钥匙串读写与账号隔离、安装包架构、签名完整性及 DMG。构建通过不代表所有供应商的真实付费账号均已验收。
 
+完整命令与平台要求见 [开发说明](docs/development.md)。
+
 ## 参与项目
 
 问题与建议请提交到 [Issues](https://github.com/lkun45598-lgtm/TokenVane/issues)。报告统计偏差时，附上客户端版本、日志格式、预期口径和脱敏样例；不要提交登录文件、API Key、私钥或完整私人会话。
 
-## 致谢与许可
+## 许可
 
-TokenVane 基于 [vincent 的 codex-usage-desktop](https://github.com/itvincent-git/codex-usage-desktop) 扩展，保留原项目版权声明与 MIT 许可。项目以 [MIT License](LICENSE) 开源；第三方依赖遵循各自许可证。
+[MIT License](LICENSE)
