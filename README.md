@@ -15,6 +15,14 @@ TokenVane 将 Codex、Claude Code、Antigravity、DeepSeek Harness 和已接入�
 
 应用以本机数据为中心，无需建立 TokenVane 云端账号。新安装读取使用者自己的日志，不预置开发者的账号、服务器或历史数据。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/usage-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/usage-light.png" />
+  <img src="docs/images/usage-dark.png" alt="TokenVane 用量统计：Token 指标、缓存命中率、趋势与客户端构成" />
+</picture>
+
+<p align="center"><sub>真实桌面应用截图，使用隔离的合成示例数据。</sub></p>
+
 ## 核心能力
 
 - **统一用量分析**：总 Token、输入、输出、缓存读取、缓存写入、加权缓存命中率和 USD 估算成本。
