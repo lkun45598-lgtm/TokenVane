@@ -7,7 +7,9 @@ export const config:WebdriverIO.Config={
   specs:["./e2e/claude-usage.spec.ts"],
   onPrepare(){
     delete process.env.CODEX_USAGE_REAL_HARNESS_QUOTA;
-    universal.onPrepare?.call(this,config,config.capabilities);
+    const prepare=universal.onPrepare;
+    if(typeof prepare!=="function")throw new Error("Expected a single fixture preparation hook");
+    prepare.call(this,config,config.capabilities);
     delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
     const data=process.env.CODEX_USAGE_TEST_DATA_DIR!,home=process.env.CODEX_USAGE_CLAUDE_TEST_ROOT!,backup=home+"-backup";
     for(const path of [join(home,"projects/project-a/subagents"),join(backup,"projects/project-a"),join(data,"remote-usage-v1")])mkdirSync(path,{recursive:true});
