@@ -9,7 +9,7 @@ const fixture = resolve(".ui-e2e");
 
 export const config: WebdriverIO.Config = {
   ...base,
-  specs: ["./e2e/dashboard-ui.spec.ts"],
+  specs: ["../dashboard-ui.spec.ts"],
   onPrepare() {
     process.env.CODEX_HOME = join(fixture, "codex");
     process.env.CODEX_USAGE_TEST_DATA_DIR = join(fixture, "data");

@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startCreditsFixture } from "./e2e/fixtures/session-credits-server";
-import { startAccountsFixture } from "./e2e/fixtures/codex-accounts";
+import { startCreditsFixture } from "../fixtures/session-credits-server";
+import { startAccountsFixture } from "../fixtures/codex-accounts";
 
 const binaryName = process.platform === "win32" ? "codex-usage-desktop.exe" : "codex-usage-desktop";
 const appBinaryPath = `./src-tauri/target/debug/${binaryName}`;
@@ -84,7 +84,7 @@ export const config: WebdriverIO.Config = {
     await browser.switchToWindow("main");
   },
   tsConfigPath: "./tsconfig.e2e.json",
-  specs: ["./e2e/**/*.spec.ts"],
+  specs: ["../**/*.spec.ts"],
   maxInstances: 1,
   capabilities: [createTauriCapabilities(appBinaryPath)],
   services: [

@@ -7,7 +7,7 @@ let server:Server | undefined;
 
 export const config:WebdriverIO.Config = {
   ...ui,
-  specs:['./e2e/antigravity-usage.spec.ts'],
+  specs:['../antigravity-usage.spec.ts'],
   async onPrepare() {
     if(typeof ui.onPrepare === 'function') await ui.onPrepare.call(this,{},[]);
     if(process.env.CODEX_USAGE_ANTIGRAVITY_LIVE === '1') { delete process.env.CODEX_USAGE_ANTIGRAVITY_TEST_ROOT; return; }

@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 export const config: WebdriverIO.Config = {
   ...ui,
-  specs: ["./e2e/servers-usage.spec.ts"],
+  specs: ["../servers-usage.spec.ts"],
   async onPrepare() {
     if (typeof ui.onPrepare === "function") await ui.onPrepare.call(this, {}, []);
     const root = resolve(".ui-e2e/data/remote-usage-v1");

@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 
 export const config: WebdriverIO.Config = {
   ...ui,
-  specs: ["./e2e/estimate-usage.spec.ts"],
+  specs: ["../estimate-usage.spec.ts"],
   onPrepare() {
     const realLocal = process.env.CODEX_USAGE_ESTIMATE_REAL_LOCAL === "1";
     const root = resolve(realLocal ? ".ui-e2e/estimate-live" : process.env.CODEX_USAGE_DEEPSEEK_FIXTURE==="1" ? ".ui-e2e/deepseek" : ".ui-e2e/estimate");

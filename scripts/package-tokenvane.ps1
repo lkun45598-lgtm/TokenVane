@@ -1,8 +1,11 @@
-param([string]$Workspace = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent),[switch]$DesktopEdition)
+param([string]$Workspace = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent),[switch]$DesktopEdition,[string]$OutputDirectory = '')
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
-$output=Join-Path $Workspace $(if($DesktopEdition){'TokenVane Desktop'}else{'TokenVane'})
-$zip=Join-Path $Workspace $(if($DesktopEdition){'TokenVane-7.3.0-Desktop-Windows-x64.zip'}else{'TokenVane-7.3.0-Windows-x64.zip'})
+$version=(Get-Content -LiteralPath (Join-Path $repo 'src-tauri\tauri.conf.json') -Raw | ConvertFrom-Json).version
+$deliveryRoot=if($OutputDirectory){$OutputDirectory}else{$Workspace}
+if(!(Test-Path -LiteralPath $deliveryRoot)){New-Item -ItemType Directory -Path $deliveryRoot | Out-Null}
+$output=Join-Path $deliveryRoot $(if($DesktopEdition){'TokenVane Desktop'}else{'TokenVane'})
+$zip=Join-Path $deliveryRoot $(if($DesktopEdition){"TokenVane-$version-Desktop-Windows-x64.zip"}else{"TokenVane-$version-Windows-x64.zip"})
 if((Test-Path -LiteralPath $output) -or (Test-Path -LiteralPath $zip)){throw 'Delivery exists. Preserve it and choose a new output name.'}
 $binary=Join-Path $repo 'src-tauri\target\x86_64-pc-windows-gnu\release\codex-usage-desktop.exe'
 $dll=Get-ChildItem -LiteralPath (Join-Path $Workspace '.tools\cargo\registry\src') -Filter WebView2Loader.dll -Recurse | Where-Object {$_.FullName -match 'webview2-com-sys-[^\\]+\\x64\\'} | Select-Object -First 1

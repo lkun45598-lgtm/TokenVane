@@ -52,7 +52,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm typecheck
           bash -n scripts/Configure-SshAgent.command scripts/package-tokenvane-macos.sh
-          pnpm exec vitest run src/lib/unified-usage.test.ts src/lib/usage-workspace.test.ts src/lib/workspace-time.test.ts
+          pnpm exec vitest run --config config/vitest.config.ts src/lib/unified-usage.test.ts src/lib/usage-workspace.test.ts src/lib/workspace-time.test.ts
           pnpm build:web
       - name: Create an isolated test keychain
         shell: bash
@@ -73,10 +73,10 @@ jobs:
         run: pnpm test:e2e:build --target ${{ matrix.target }}
       - name: Test native application, accounts and usage
         run: |
-          pnpm exec wdio run ./wdio.tokenvane.conf.ts
-          pnpm exec wdio run ./wdio.universal.conf.ts
-          pnpm exec wdio run ./wdio.claude.conf.ts
-          pnpm exec wdio run ./wdio.platform.conf.ts
+          pnpm exec wdio run ./e2e/config/wdio.tokenvane.conf.ts
+          pnpm exec wdio run ./e2e/config/wdio.universal.conf.ts
+          pnpm exec wdio run ./e2e/config/wdio.claude.conf.ts
+          pnpm exec wdio run ./e2e/config/wdio.platform.conf.ts
       - name: Restore and remove the test keychain
         if: always()
         shell: bash

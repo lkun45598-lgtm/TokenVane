@@ -47,7 +47,7 @@
 - 前端检查筛选、图表缓存不重复叠加、查询失败保留上次额度与用量、空数据提示，以及浅深色 1100 / 1440 宽度。
 
 ```powershell
-pnpm exec wdio run ./wdio.antigravity.conf.ts
+pnpm exec wdio run ./e2e/config/wdio.antigravity.conf.ts
 ```
 
 默认只使用隔离夹具。设置 `CODEX_USAGE_ANTIGRAVITY_LIVE=1` 后才读取实际目录；此模式的数值交叉核对文件由本机独立核查脚本提供，不随软件分发。正式版不接受测试目录环境变量。

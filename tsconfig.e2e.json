@@ -1,7 +1,13 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["node", "@wdio/globals/types", "mocha"]
+    "types": [
+      "node",
+      "@wdio/globals/types",
+      "mocha"
+    ]
   },
-  "include": ["wdio.conf.ts", "wdio.child-reaping.conf.ts", "wdio.restart.conf.ts", "wdio.ui.conf.ts", "wdio.servers.conf.ts", "wdio.antigravity.conf.ts", "wdio.readme.conf.ts", "wdio.claude.conf.ts", "wdio.universal.conf.ts", "wdio.tokenvane.conf.ts", "wdio.platform.conf.ts", "e2e"]
+  "include": [
+    "e2e"
+  ]
 }

@@ -5,7 +5,7 @@ import {join,resolve} from "node:path";
 // Public documentation uses synthetic data in a fresh, isolated native app.
 export const config:WebdriverIO.Config={
   ...universal,
-  specs:["./e2e/readme-preview.spec.ts"],
+  specs:["../readme-preview.spec.ts"],
   onPrepare(){
     delete process.env.CODEX_USAGE_UNIVERSAL_ROOT;
     delete process.env.CODEX_USAGE_REAL_HARNESS_QUOTA;

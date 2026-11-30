@@ -4,10 +4,12 @@ import {join} from "node:path";
 
 export const config:WebdriverIO.Config={
   ...universal,
-  specs:["./e2e/remote-auto-sync-live.spec.ts"],
+  specs:["../remote-auto-sync-live.spec.ts"],
   mochaOpts:{...universal.mochaOpts,timeout:600_000},
   onPrepare(){
-    universal.onPrepare?.call(this,config,config.capabilities);
+    const prepare=universal.onPrepare;
+    if(typeof prepare!=="function")throw new Error("Expected a single fixture preparation hook");
+    prepare.call(this,config,config.capabilities);
     delete process.env.CODEX_USAGE_REMOTE_SYNC_FIXTURE;
     delete process.env.CODEX_USAGE_AUTO_SYNC_TEST_SECONDS;
     delete process.env.CODEX_USAGE_SSH_PROGRAM;

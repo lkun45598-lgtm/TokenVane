@@ -4,7 +4,7 @@ import {join} from "node:path";
 
 export const config:WebdriverIO.Config={
   ...universal,
-  specs:["./e2e/claude-usage.spec.ts"],
+  specs:["../claude-usage.spec.ts"],
   onPrepare(){
     delete process.env.CODEX_USAGE_REAL_HARNESS_QUOTA;
     const prepare=universal.onPrepare;

@@ -57,7 +57,7 @@ export const config: WebdriverIO.Config = {
   hostname: "127.0.0.1",
   port: 4445,
   tsConfigPath: "./tsconfig.e2e.json",
-  specs: ["./e2e/restart.spec.ts"],
+  specs: ["../restart.spec.ts"],
   maxInstances: 1,
   capabilities: [{ browserName: "tauri" }],
   framework: "mocha",

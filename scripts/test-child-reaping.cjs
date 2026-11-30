@@ -23,7 +23,7 @@ try {
   if (build.error) throw build.error;
   if (build.status !== 0) process.exitCode = build.status ?? 1;
   else {
-    const test = spawnSync("pnpm", ["exec", "wdio", "run", "./wdio.child-reaping.conf.ts"], {
+    const test = spawnSync("pnpm", ["exec", "wdio", "run", "./e2e/config/wdio.child-reaping.conf.ts"], {
       stdio: "inherit",
       env,
     });
