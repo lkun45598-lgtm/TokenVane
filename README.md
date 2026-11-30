@@ -54,10 +54,12 @@ TokenVane 将 Codex、Claude Code、Antigravity、DeepSeek Harness 和已接入�
 | 平台 | 分发形式 | 当前状态 |
 | --- | --- | --- |
 | Windows x64 | 便携 ZIP，解压后运行 `TokenVane.exe` | 已完成本机原生桌面验证；需要 WebView2 Runtime |
-| macOS · Apple Silicon | 原生 arm64 DMG / ZIP | 已配置原生构建与验收，以 Actions 结果为准 |
-| macOS · Intel | 原生 x64 DMG / ZIP | 已配置原生构建与验收，以 Actions 结果为准 |
+| macOS · Apple Silicon | 原生 arm64 DMG / ZIP | macOS 15 原生构建、回归及安装包检查通过 |
+| macOS · Intel | 原生 x64 DMG / ZIP | macOS 15 原生构建、回归及安装包检查通过 |
 
 已发布版本以本仓库的 [Releases](https://github.com/lkun45598-lgtm/TokenVane/releases) 为准。macOS 构建产物可在 [Actions](https://github.com/lkun45598-lgtm/TokenVane/actions/workflows/tokenvane-macos.yml) 对应运行的 Artifacts 中下载，需要登录 GitHub。默认 CI 包使用 ad-hoc 签名；正式分发的 Developer ID 签名和 Apple 公证需要配置发行证书，详见 [macOS 文档](docs/macos.md)。
+
+[当前 macOS 验收记录与安装包](https://github.com/lkun45598-lgtm/TokenVane/actions/runs/46363172818)。自动验收环境为 macOS 15；更早系统、真实供应商账号查询和首次 SSH 接入尚未实机验收。
 
 ### 接入自己的数据
 

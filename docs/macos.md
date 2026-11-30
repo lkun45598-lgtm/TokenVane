@@ -2,6 +2,18 @@
 
 目标：Apple Silicon 与 Intel Mac 具有和 Windows 版一致的用量统计、账号额度、服务器同步和数据源设置。此文档描述实现与验收方式；是否已经通过 macOS 验收，以对应 GitHub Actions 运行结果为准。
 
+## 验收记录
+
+2026-11-30，[原生双架构运行记录](https://github.com/lkun45598-lgtm/TokenVane/actions/runs/46363172818)，验证代码提交 `0a02bd0ea9c2da6d4291c99f165b2da9137f481e`。
+
+- Apple Silicon：macOS 15 原生构建、用量与账号夹具回归、钥匙串隔离、DMG 和签名完整性检查通过；下载后再次核对了 Mach-O arm64 架构和全部校验值。
+- Intel：macOS 15 原生构建、用量与账号夹具回归、钥匙串隔离、DMG 和签名完整性检查通过；下载后再次核对了 Mach-O x86_64 架构和全部校验值。
+- 两个架构都执行 26 项用量逻辑测试、3 项原生凭据测试，以及 4 组原生桌面回归。跨客户端用例覆盖 Antigravity SQLite、DeepSeek 多段压缩日志和系统 SSH 代理状态。
+
+验证使用合成日志与隔离钥匙串，未使用真实供应商订阅账号，也未在用户自有 Mac 上下载安装或完成首次交互式 SSH 接入。较早 macOS 版本尚未验收。默认产物是 ad-hoc 签名验收包，未经过 Apple 公证。
+
+下载：[Apple Silicon 安装包](https://github.com/lkun45598-lgtm/TokenVane/actions/runs/46363172818/artifacts/15351513105)、[Intel 安装包](https://github.com/lkun45598-lgtm/TokenVane/actions/runs/46363172818/artifacts/15352935200)。每份产物均包含 DMG、ZIP 和 SHA256 文件，需要登录 GitHub。
+
 ## 安装包
 
 - Apple Silicon：`TokenVane-7.3.0-macOS-arm64.dmg` 或同名 ZIP。
