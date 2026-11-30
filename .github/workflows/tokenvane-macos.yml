@@ -75,6 +75,7 @@ jobs:
           pnpm exec wdio run ./wdio.tokenvane.conf.ts
           pnpm exec wdio run ./wdio.universal.conf.ts
           pnpm exec wdio run ./wdio.claude.conf.ts
+          pnpm exec wdio run ./wdio.platform.conf.ts
       - name: Restore and remove the test keychain
         if: always()
         shell: bash
