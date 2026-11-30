@@ -20,6 +20,9 @@ describe("TokenVane metrics and native presentation",()=>{
     expect(logo.src).not.toMatch(/^data:/);
     expect(logo.loaded).toBe(true);
     expect(logo.font).not.toContain("Times New Roman");
+    if(process.platform==="darwin"){
+      expect(await browser.execute(()=>getComputedStyle(document.querySelector(".workspace-filter select")!).getPropertyValue("-webkit-appearance"))).toBe("none");
+    }
   });
   it("retains the app identity and reports exact input, output and weighted cache values",async()=>{
     expect(await browser.getTitle()).toBe("TokenVane");
