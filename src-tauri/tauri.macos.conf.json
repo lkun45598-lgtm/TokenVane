@@ -7,7 +7,7 @@
     "resources": {
       "../scripts/api_usage_proxy.py": "api-tools/api_usage_proxy.py",
       "../scripts/remote_usage_collector.py": "api-tools/remote_usage_collector.py",
-      "../docs/macos.md": "documentation/macOS.md"
+      "../docs/getting-started.md": "documentation/UserGuide.md"
     }
   }
 }

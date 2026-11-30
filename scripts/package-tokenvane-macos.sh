@@ -53,7 +53,7 @@ while IFS= read -r path; do dmgs+=("$path"); done < <(/usr/bin/find "$bundle/dmg
 mkdir -p "$stage/api-tools"
 /usr/bin/ditto "$app" "$stage/TokenVane.app"
 cp "$repo/LICENSE" "$stage/LICENSE.txt"
-cp "$repo/docs/macos.md" "$stage/使用说明.md"
+cp "$repo/docs/getting-started.md" "$stage/使用说明.md"
 cp "$repo/scripts/api_usage_proxy.py" "$repo/scripts/remote_usage_collector.py" "$stage/api-tools/"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage" "$output/$base.zip"
 cp "${dmgs[0]}" "$output/$base.dmg"
