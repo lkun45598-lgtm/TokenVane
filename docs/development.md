@@ -1,57 +1,69 @@
-# Development debugging
+# TokenVane 开发说明
 
-## Simulate the credits balance
+## 环境与运行
 
-Set `CODEX_USAGE_DEBUG_CREDITS` when starting the native Tauri app to preview different credits balance states in the dashboard. This override is available only in Rust builds with debug assertions enabled, such as `pnpm tauri dev`; release builds ignore it.
+需要 Node.js 24 LTS（24.15+）或 26+、pnpm 10、Rust 稳定版和对应平台的 Tauri 依赖。macOS 需要 Xcode 命令行工具；Windows 需要 C++ 工具链和 WebView2 Runtime。
 
-From the repository root, run one of these commands in a POSIX shell (such as zsh or bash):
+仓库使用 sccache；未安装时先清空当前终端的 `RUSTC_WRAPPER`：
 
-```bash
-# Positive balance, including decimal precision
-CODEX_USAGE_DEBUG_CREDITS=1250.500001 pnpm tauri dev
-
-# No credits remaining
-CODEX_USAGE_DEBUG_CREDITS=0 pnpm tauri dev
-
-# Unlimited credits
-CODEX_USAGE_DEBUG_CREDITS=unlimited pnpm tauri dev
-
-# Credits information unavailable
-CODEX_USAGE_DEBUG_CREDITS=unavailable pnpm tauri dev
+```powershell
+# PowerShell
+$env:RUSTC_WRAPPER = ''
 ```
 
-After limits load successfully, check **Credits balance** in the dashboard. It should show the supplied number, **Unlimited**, or **Unavailable**, together with a **Simulated data** badge when the interface language is English.
-
-The override runs in the Rust backend after a successful limits fetch. Keep your normal local Codex authentication available; this setting does not bypass authentication or simulate a successful fetch. Running `pnpm dev` alone starts only Vite and does not exercise this native override.
-
-### Accepted values
-
-| Value | Result |
-| --- | --- |
-| Any finite, non-negative number | Uses the trimmed input as the balance; `hasCredits` is true only when the number is greater than zero. |
-| `unlimited` | Sets unlimited credits with no numeric balance. |
-| `unavailable` | Removes credits information from the response. |
-
-Surrounding whitespace is trimmed. The keywords are case-sensitive. Invalid values, such as negative numbers, `NaN`, `inf`, an empty string, or arbitrary text, are ignored with a warning in the application logs, leaving the fetched credits data unchanged.
-
-Only the credits balance data is overridden and marked with `creditsIsMock`. Session and weekly limits, reset credits, and the actual account balance are unchanged.
-
-### Return to real credits data
-
-Stop the app and restart it without the variable:
-
 ```bash
-pnpm tauri dev
+# macOS / POSIX shell
+export RUSTC_WRAPPER=''
 ```
 
-The inline assignments above apply only to their individual commands. If you previously exported the variable in your shell, remove it before restarting:
-
 ```bash
-unset CODEX_USAGE_DEBUG_CREDITS
-pnpm tauri dev
+pnpm install --frozen-lockfile
+pnpm dev:app
 ```
 
-### Implementation references
+`pnpm dev` 只启动前端，不能验证 Rust IPC、系统凭据或本机日志读取。
 
-* [`src-tauri/src/codex_limits.rs`](../src-tauri/src/codex_limits.rs): `fetch_codex_limits`, `apply_debug_credits`, and the `debug_credits_cover_balances_unlimited_and_unavailable` regression test.
-* [`src/components/dashboard-hero-card.tsx`](../src/components/dashboard-hero-card.tsx): credits balance and simulated-data badge rendering.
+## 检查与测试
+
+```bash
+pnpm typecheck
+pnpm test
+python -m unittest discover -s scripts -p 'test_*.py'
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+```
+
+提交前按仓库指引运行完整 `rtk proxy pnpm typecheck`，其中包含应用和 e2e 类型检查。Rust 测试使用当前平台的原生工具链；不能将另一平台上的编译结果当作原生行为验收。
+
+2026-11-30 仓库清理前的全量前端基线为 602 项：568 项通过，`src/App.test.tsx` 中 34 项旧导航与页面状态断言失败。此次清理保留这些测试及应用源码；全量测试仍会报告失败，需要单独迁移断言。当前统一用量逻辑的 26 项专项测试通过，不能将此结果当作全量通过。
+
+桌面回归必须通过 WDIO 启动真实 Tauri 应用：
+
+```bash
+pnpm test:e2e:build
+pnpm exec wdio run ./wdio.tokenvane.conf.ts
+pnpm exec wdio run ./wdio.universal.conf.ts
+pnpm exec wdio run ./wdio.claude.conf.ts
+pnpm exec wdio run ./wdio.platform.conf.ts
+```
+
+这些用例使用隔离的合成日志和账号响应。`.ui-e2e/` 保存测试数据，`docs/design/` 保存临时截图，均不提交。README 的公开示例由 `wdio.readme.conf.ts` 生成到 `docs/images/`。
+
+自定义工具链或目标目录可使用 `TOKENVANE_E2E_BINARY` 指定原生测试程序的绝对路径。真实账号与服务器回归仅在明确设置对应 live 环境变量时运行，不应在普通 CI 中启用。
+
+## 构建与分发
+
+```bash
+# Windows：生成当前用户安装程序
+pnpm tauri build --target x86_64-pc-windows-msvc
+
+# Apple Silicon；Intel 改为 x86_64-apple-darwin
+bash scripts/package-tokenvane-macos.sh aarch64-apple-darwin
+```
+
+GitHub Actions 保留 Windows 安装包构建和 macOS 双架构验收两个入口。工作流只上传 Artifacts，不自动发布 Release。当前采用完整安装包更新，不生成 Tauri 自动更新签名产物。
+
+`scripts/package-tokenvane.ps1` 是现有 Windows GNU 便携包的组装工具，需要已经生成的 EXE、WebView2 Loader 和本地 Cargo 缓存。普通 Windows 开发者优先使用上面的 MSVC/Tauri 构建命令。
+
+macOS 默认是 ad-hoc 签名验收包；Developer ID 签名与 Apple 公证的配置见 [macOS 说明](macos.md)。
+
+版本号由 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` 和对应锁文件保持一致。应用继续使用 `com.ccusage.codex.desktop` 存储标识，避免升级丢失用户配置。

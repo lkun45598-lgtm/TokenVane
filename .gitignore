@@ -2,7 +2,6 @@ node_modules
 dist
 dist-e2e
 dist-macos
-dist-sidecar
 .vite
 coverage
 src-tauri/target
@@ -11,7 +10,6 @@ src-tauri/gen
 *.db-shm
 *.db-wal
 *.log
-.release-downloads.json
 
 .playwright-cli
 .DS_Store
