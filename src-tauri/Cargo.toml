@@ -1,0 +1,62 @@
+[package]
+name = "codex-usage-desktop"
+version = "7.3.0"
+description = "TokenVane: local-first token usage, cost and account quota analytics."
+authors = ["vincent", "ZhengLei"]
+license = "MIT"
+repository = "https://github.com/lkun45598-lgtm/TokenVane"
+homepage = "https://github.com/lkun45598-lgtm/TokenVane"
+keywords = ["codex-cli", "openai-codex", "token-usage", "tauri", "desktop"]
+edition = "2021"
+
+[lib]
+name = "codex_usage_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[profile.dev]
+debug = 1
+
+[build-dependencies]
+tauri-build = { version = "2.7.4", features = [] }
+
+[dependencies]
+base64 = "0.23.1"
+flate2 = "1.1.10"
+chrono = { version = "0.4.45", features = ["serde"] }
+chrono-tz = "0.10"
+dirs = "7"
+iana-time-zone = "0.1"
+log = "0.4.35"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "charset", "http2", "json", "native-tls", "query", "socks", "system-proxy"] }
+rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }
+rust_xlsxwriter = "0.102.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+serde_yaml = "0.9"
+sha2 = "0.10"
+toml = "1"
+tauri = { version = "2.12.5", features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri-plugin-dialog = "2.8.4"
+tauri-plugin-log = "2.10.1"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-wdio = { version = "1.5.1", optional = true }
+tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
+walkdir = "2"
+uuid = { version = "1.29.0", features = ["v4"] }
+zstd = { version = "0.14.3", default-features = false }
+toml_edit = "0.25"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "=3.7.0"
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["block2", "NSApplication", "NSEvent", "NSGraphicsContext", "NSResponder", "NSStatusBarButton", "NSView", "NSWindow"] }
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-autostart = "2.7.0"
+
+[features]
+e2e = ["dep:tauri-plugin-wdio", "dep:tauri-plugin-wdio-webdriver"]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell"] }

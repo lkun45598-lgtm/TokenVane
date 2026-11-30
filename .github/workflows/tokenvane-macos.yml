@@ -1,0 +1,125 @@
+name: TokenVane macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      sign_release:
+        description: Build a Developer ID signed and notarized distribution
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+          - arch: x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+    env:
+      RUSTC_WRAPPER: ""
+      CODEX_USAGE_TIMEZONE: Asia/Shanghai
+      TOKENVANE_E2E_BINARY: ${{ github.workspace }}/src-tauri/target/${{ matrix.target }}/debug/codex-usage-desktop
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: tokenvane-${{ matrix.target }}
+      - name: Install dependencies and check types
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          bash -n scripts/Configure-SshAgent.command scripts/package-tokenvane-macos.sh
+          pnpm exec vitest run src/lib/unified-usage.test.ts src/lib/usage-workspace.test.ts src/lib/workspace-time.test.ts
+          pnpm build:web
+      - name: Create an isolated test keychain
+        shell: bash
+        run: |
+          set -euo pipefail
+          security default-keychain -d user | sed 's/^[[:space:]]*"//;s/"[[:space:]]*$//' > "$RUNNER_TEMP/tokenvane-original-keychain"
+          test_keychain="$RUNNER_TEMP/tokenvane-tests.keychain-db"
+          key_password="$(uuidgen)"
+          echo "::add-mask::$key_password"
+          security create-keychain -p "$key_password" "$test_keychain"
+          security set-keychain-settings -lut 21600 "$test_keychain"
+          security unlock-keychain -p "$key_password" "$test_keychain"
+          security list-keychains -d user -s "$test_keychain" "$(cat "$RUNNER_TEMP/tokenvane-original-keychain")"
+          security default-keychain -d user -s "$test_keychain"
+      - name: Test native macOS credential integrations
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib macos_ -- --test-threads=1
+      - name: Build the native UI test application
+        run: pnpm test:e2e:build --target ${{ matrix.target }}
+      - name: Test native application, accounts and usage
+        run: |
+          pnpm exec wdio run ./wdio.tokenvane.conf.ts
+          pnpm exec wdio run ./wdio.universal.conf.ts
+          pnpm exec wdio run ./wdio.claude.conf.ts
+      - name: Restore and remove the test keychain
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/tokenvane-original-keychain" ]]; then
+            original="$(cat "$RUNNER_TEMP/tokenvane-original-keychain")"
+            security default-keychain -d user -s "$original"
+            security list-keychains -d user -s "$original"
+          fi
+          if [[ -f "$RUNNER_TEMP/tokenvane-tests.keychain-db" ]]; then
+            security delete-keychain "$RUNNER_TEMP/tokenvane-tests.keychain-db"
+          fi
+      - name: Build and validate distribution
+        env:
+          TOKENVANE_SIGNED_RELEASE: ${{ inputs.sign_release && '1' || '0' }}
+          APPLE_SIGNING_IDENTITY: ${{ inputs.sign_release && secrets.APPLE_SIGNING_IDENTITY || '-' }}
+          APPLE_CERTIFICATE: ${{ inputs.sign_release && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ inputs.sign_release && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_ID: ${{ inputs.sign_release && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ inputs.sign_release && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ inputs.sign_release && secrets.APPLE_TEAM_ID || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$TOKENVANE_SIGNED_RELEASE" == 1 ]]; then
+            for name in APPLE_SIGNING_IDENTITY APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              [[ -n "${!name}" ]] || { echo "Missing required signing secret: $name" >&2; exit 1; }
+            done
+          fi
+          bash scripts/package-tokenvane-macos.sh '${{ matrix.target }}'
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: TokenVane-macOS-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            dist-macos/*.zip
+            dist-macos/*.dmg
+            dist-macos/*.sha256
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TokenVane-macOS-${{ matrix.arch }}-test-evidence
+          if-no-files-found: ignore
+          path: |
+            docs/design/tokenvane-*.png
+            logs/*.log
