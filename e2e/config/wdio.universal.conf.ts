@@ -5,7 +5,7 @@ import {join,resolve} from "node:path";
 
 export const config:WebdriverIO.Config={
   ...ui,
-  specs:[process.env.CODEX_USAGE_REAL_HARNESS_QUOTA==="1"?"./e2e/deepseek-balance-live.spec.ts":"./e2e/universal-workspace.spec.ts"],
+  specs:[process.env.CODEX_USAGE_REAL_HARNESS_QUOTA==="1"?"../deepseek-balance-live.spec.ts":"../universal-workspace.spec.ts"],
   onPrepare(){
     mkdirSync(resolve(".ui-e2e"),{recursive:true});
     mkdirSync(resolve("docs/design"),{recursive:true});

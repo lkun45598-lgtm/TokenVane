@@ -12,7 +12,7 @@
 
 验证使用合成日志与隔离钥匙串，未使用真实供应商订阅账号，也未在用户自有 Mac 上下载安装或完成首次交互式 SSH 接入。较早 macOS 版本尚未验收。默认产物是 ad-hoc 签名验收包，未经过 Apple 公证。
 
-下载：[Apple Silicon 安装包](https://github.com/lkun45598-lgtm/TokenVane/actions/runs/46363172818/artifacts/15351513105)、[Intel 安装包](https://github.com/lkun45598-lgtm/TokenVane/actions/runs/46363172818/artifacts/15352935200)。每份产物均包含 DMG、ZIP 和 SHA256 文件，需要登录 GitHub。
+下载：[TokenVane 7.3.0 预发布版](https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v7.3.0-rc.1)，提供两个架构的 DMG、ZIP 和 SHA256 校验文件。
 
 ## 安装包
 

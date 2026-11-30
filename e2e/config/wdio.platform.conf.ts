@@ -4,7 +4,7 @@ import {resolve} from "node:path";
 
 export const config:WebdriverIO.Config={
   ...universal,
-  specs:["./e2e/cross-client-platform.spec.ts"],
+  specs:["../cross-client-platform.spec.ts"],
   onPrepare(){
     const prepare=universal.onPrepare;
     if(typeof prepare!=="function")throw new Error("Expected a single fixture preparation hook");

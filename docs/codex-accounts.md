@@ -37,8 +37,8 @@ For WSL, login runs in the selected distribution with an empty Linux temporary h
 Automated tests use synthetic tokens, isolated homes, and a localhost fixture server. The focused WDIO spec runs through the actual Tauri application:
 
 ```sh
-pnpm exec wdio run ./wdio.conf.ts --spec ./e2e/codex-accounts.spec.ts
-pnpm exec wdio run ./wdio.conf.ts --spec ./e2e/codex-api-keys.spec.ts
+pnpm exec wdio run ./e2e/config/wdio.conf.ts --spec ./e2e/codex-accounts.spec.ts
+pnpm exec wdio run ./e2e/config/wdio.conf.ts --spec ./e2e/codex-api-keys.spec.ts
 ```
 
 It covers different users sharing a workspace, independent status failures, rate-limit cooldowns, A → B → A switching with complete credentials and unchanged configuration, isolated login, mismatched re-login, cancellation/timeout process cleanup, token rotation, and a single retry after 401. Rust tests additionally cover stale writers, removal, lock contention, symlinks, permissions, and interrupted commits. The WSL helper is exercised in isolated local Unix tests; that does not establish Windows/WSL compatibility.

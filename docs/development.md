@@ -4,6 +4,8 @@
 
 需要 Node.js 24 LTS（24.15+）或 26+、pnpm 10、Rust 稳定版和对应平台的 Tauri 依赖。macOS 需要 Xcode 命令行工具；Windows 需要 C++ 工具链和 WebView2 Runtime。
 
+构建配置位于 `config/`，原生回归配置位于 `e2e/config/`。
+
 仓库使用 sccache；未安装时先清空当前终端的 `RUSTC_WRAPPER`：
 
 ```powershell
@@ -40,13 +42,13 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 
 ```bash
 pnpm test:e2e:build
-pnpm exec wdio run ./wdio.tokenvane.conf.ts
-pnpm exec wdio run ./wdio.universal.conf.ts
-pnpm exec wdio run ./wdio.claude.conf.ts
-pnpm exec wdio run ./wdio.platform.conf.ts
+pnpm exec wdio run ./e2e/config/wdio.tokenvane.conf.ts
+pnpm exec wdio run ./e2e/config/wdio.universal.conf.ts
+pnpm exec wdio run ./e2e/config/wdio.claude.conf.ts
+pnpm exec wdio run ./e2e/config/wdio.platform.conf.ts
 ```
 
-这些用例使用隔离的合成日志和账号响应。`.ui-e2e/` 保存测试数据，`docs/design/` 保存临时截图，均不提交。README 的公开示例由 `wdio.readme.conf.ts` 生成到 `docs/images/`。
+这些用例使用隔离的合成日志和账号响应。`.ui-e2e/` 保存测试数据，`docs/design/` 保存临时截图，均不提交。README 的公开示例由 `e2e/config/wdio.readme.conf.ts` 生成到 `docs/images/`。
 
 自定义工具链或目标目录可使用 `TOKENVANE_E2E_BINARY` 指定原生测试程序的绝对路径。真实账号与服务器回归仅在明确设置对应 live 环境变量时运行，不应在普通 CI 中启用。
 

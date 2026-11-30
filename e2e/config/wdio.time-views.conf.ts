@@ -4,12 +4,14 @@ import {join} from "node:path";
 
 export const config:WebdriverIO.Config={
   ...estimate,
-  specs:["./e2e/time-views.spec.ts"],
+  specs:["../time-views.spec.ts"],
   onPrepare(){
     delete process.env.CODEX_USAGE_ESTIMATE_REAL_LOCAL;delete process.env.CODEX_USAGE_ESTIMATE_LIVE_SNAPSHOTS;
     delete process.env.CODEX_USAGE_DEEPSEEK_FIXTURE;
     process.env.CODEX_USAGE_TIMEZONE="Asia/Shanghai";
-    estimate.onPrepare?.call(this,config,config.capabilities);
+    const prepare=estimate.onPrepare;
+    if(typeof prepare!=="function")throw new Error("Expected a single fixture preparation hook");
+    prepare.call(this,config,config.capabilities);
     const now=Date.parse("2026-11-29T14:30:00Z"),today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(now),start=Date.parse(`${today}T00:00:00+08:00`);
     const record=(id:string,timestamp:number|undefined,input:number,date?:string)=>({id:`response:${id}`,timestamp,date:date??new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(timestamp),client:"claude-code",model:"claude-sonnet-5-5",project:"/time-fixture",usage:[input,0,0,input/10]});
     for(const port of [2201,2202,2203]){

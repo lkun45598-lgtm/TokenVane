@@ -5,7 +5,7 @@ const appBinaryPath = process.env.REPRO_BINARY!;
 export const config: WebdriverIO.Config = {
   runner: "local",
   tsConfigPath: "./tsconfig.e2e.json",
-  specs: ["./e2e/child-reaping.spec.ts"],
+  specs: ["../child-reaping.spec.ts"],
   maxInstances: 1,
   capabilities: [createTauriCapabilities(appBinaryPath)],
   services: [["@wdio/tauri-service", { appBinaryPath, driverProvider: "embedded", logLevel: "error" }]],

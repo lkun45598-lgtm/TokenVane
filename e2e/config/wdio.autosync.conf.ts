@@ -4,9 +4,11 @@ import {join} from "node:path";
 
 export const config:WebdriverIO.Config={
   ...universal,
-  specs:["./e2e/remote-auto-sync.spec.ts"],
+  specs:["../remote-auto-sync.spec.ts"],
   onPrepare(){
-    universal.onPrepare?.call(this,config,config.capabilities);
+    const prepare=universal.onPrepare;
+    if(typeof prepare!=="function")throw new Error("Expected a single fixture preparation hook");
+    prepare.call(this,config,config.capabilities);
     const data=process.env.CODEX_USAGE_TEST_DATA_DIR!;
     mkdirSync(join(data,"remote-usage-v1"),{recursive:true});
     writeFileSync(join(data,"remote-usage-v1/sources.json"),JSON.stringify([{id:"auto-fixture",label:"自动采集测试服务器",host:"fixture.invalid",port:22,user:"fixture",identityFile:"",projectRoots:[],extraRoots:[]}]));

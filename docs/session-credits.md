@@ -48,5 +48,5 @@ Focused native acceptance uses a temporary Codex home, temporary app database, a
 local HTTP fixture. Endpoint/data-directory overrides are only compiled with `e2e`:
 
 ```sh
-rtk pnpm exec wdio run ./wdio.conf.ts --spec ./e2e/session-credits.spec.ts
+rtk pnpm exec wdio run ./e2e/config/wdio.conf.ts --spec ./e2e/session-credits.spec.ts
 ```

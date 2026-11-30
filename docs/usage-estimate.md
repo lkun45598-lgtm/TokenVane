@@ -67,7 +67,7 @@
 ## 验证入口
 
 - `src/lib/unified-usage.test.ts`：四项计价、空价与零价、上下文档位、ID 去重、筛选和分项对账。
-- `wdio.estimate.conf.ts`：隔离本机 JSONL、远端快照、Antigravity SQLite 的真实 Tauri IPC 验收，包括价格保存、重启和浅深色截图。
+- `e2e/config/wdio.estimate.conf.ts`：隔离本机 JSONL、远端快照、Antigravity SQLite 的真实 Tauri IPC 验收，包括价格保存、重启和浅深色截图。
 - `CODEX_USAGE_ESTIMATE_LIVE_SNAPSHOTS` 指向现有远端快照目录，可复核真实服务器缓存。
 - `CODEX_USAGE_ESTIMATE_REAL_LOCAL=1` 额外读取本机真实 Codex / Antigravity，应用数据仍隔离在 `.ui-e2e/estimate-live/data`。
 
