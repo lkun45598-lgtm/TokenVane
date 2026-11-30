@@ -133,6 +133,8 @@
   .workspace-filter { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px; height: 32px; border: 1px solid rgb(var(--border)); border-radius: 6px; background: rgb(var(--surface)); }
   .workspace-filter > span { flex-shrink: 0; color: rgb(var(--muted-foreground)); font-size: 11px; }
   .workspace-filter select { height: 28px; max-width: 190px; min-width: 52px; border: 0; background: transparent; font-size: 12px; color: rgb(var(--foreground)); outline: none; text-overflow: ellipsis; }
+  :root[data-platform="macos"] .workspace-filter select { -webkit-appearance: none; appearance: none; border-radius: 0; padding: 0 2px; box-shadow: none; cursor: pointer; }
+  :root[data-platform="macos"] .workspace-filter::after { content: ""; width: 5px; height: 5px; margin: -3px 2px 0 0; border-right: 1px solid rgb(var(--muted-foreground)); border-bottom: 1px solid rgb(var(--muted-foreground)); transform: rotate(45deg); pointer-events: none; }
   .workspace-filter:focus-within { box-shadow: 0 0 0 2px rgb(var(--ring) / .35); }
   .analytics-kpi-grid { display: grid; grid-template-columns: 1.15fr repeat(4,minmax(0,1fr)); padding: 22px 0; border-bottom: 1px solid rgb(var(--border) / .8); }
   .analytics-kpi { min-width: 0; padding: 0 24px; border-right: 1px solid rgb(var(--border)); }
