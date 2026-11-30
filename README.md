@@ -122,6 +122,7 @@ pnpm exec vitest run src/lib/unified-usage.test.ts src/lib/usage-workspace.test.
 pnpm test:e2e:build
 pnpm exec wdio run ./wdio.universal.conf.ts
 pnpm exec wdio run ./wdio.claude.conf.ts
+pnpm exec wdio run ./wdio.platform.conf.ts
 ```
 
 原生桌面回归通过 WDIO 启动真实 Tauri 应用，并使用隔离的合成数据。macOS 工作流还验证钥匙串读写与账号隔离、安装包架构、签名完整性及 DMG。构建通过不代表所有供应商的真实付费账号均已验收。

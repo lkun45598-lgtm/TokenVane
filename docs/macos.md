@@ -29,7 +29,7 @@ Claude 订阅额度读取当前配置目录对应的 Claude Code 钥匙串项；
 
 工作流：`.github/workflows/tokenvane-macos.yml`，在 Actions 中手动运行 `TokenVane macOS`。Apple Silicon 使用 `macos-15` runner，Intel 使用 `macos-15-intel` runner，分别原生编译和运行测试。
 
-每个架构依次执行完整类型检查、用量逻辑测试、隔离钥匙串原生读写测试、原生桌面回归、Claude 用量与额度夹具回归，以及安装包架构、签名和磁盘镜像检查。测试使用专用临时钥匙串与独立账号，不写入使用者的真实密钥。产物包括 DMG、ZIP、SHA256 和原生截图证据；工作流不会自动发布 Release。
+每个架构依次执行完整类型检查、用量逻辑测试、隔离钥匙串原生读写测试、原生桌面回归、Claude 用量与额度夹具回归、Antigravity SQLite 与 DeepSeek 压缩日志回归，以及安装包架构、签名和磁盘镜像检查。测试使用专用临时钥匙串与独立账号，不写入使用者的真实密钥。产物包括 DMG、ZIP、SHA256 和原生截图证据；工作流不会自动发布 Release。
 
 默认产生 ad-hoc 签名的开发验收包，不能当作已通过 Apple 公证的正式分发包。正式分发请启用 `sign_release`，并在仓库 Actions Secrets 中配置：
 
