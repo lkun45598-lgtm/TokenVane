@@ -42,7 +42,7 @@ const invoke = async <T>(
   if (result.error) throw new Error(result.error);
   return result.value as T;
 };
-describe("TokenVane integrated Windows application", () => {
+describe("TokenVane integrated desktop application", () => {
   before(async () => {
     await $("#root").waitForDisplayed();
     await browser.execute(() => {
@@ -64,7 +64,9 @@ describe("TokenVane integrated Windows application", () => {
     ).toBe("103");
     await ensureFilters();
     await $('button[aria-label="客户端筛选"]').click();
-    await $('[role="option"]=Claude Code').click();
+    await $(
+      '//*[@role="option"][.//span[normalize-space(text())="Claude Code"]]',
+    ).click();
     await browser.waitUntil(async () => (await total()) === 33);
     await nav("清除筛选");
     await browser.waitUntil(async () => (await total()) === 1133);

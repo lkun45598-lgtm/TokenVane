@@ -114,7 +114,7 @@ pub(super) fn resolve(launcher: Option<&Path>) -> Option<OAuthClient> {
 }
 
 #[cfg(test)]
-mod tests {
+mod tokenvane_tests {
     use super::*;
 
     #[test]
