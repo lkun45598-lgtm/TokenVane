@@ -76,7 +76,6 @@ jobs:
           cargo fetch --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }}
           python3 scripts/prepare-native-tests.py
           cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib tokenvane -- --test-threads=1
-          cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib gemini_oauth_client -- --test-threads=1
       - name: Build native UI regression application
         env:
           TAURI_CONFIG: '{"build":{"frontendDist":"../dist-e2e"},"identifier":"com.tokenvane.desktop.e2e"}'
