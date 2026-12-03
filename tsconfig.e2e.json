@@ -1,13 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "types": [
-      "node",
-      "@wdio/globals/types",
-      "mocha"
-    ]
-  },
-  "include": [
-    "e2e"
-  ]
+  "compilerOptions": {"types": ["node", "@wdio/globals/types", "mocha"]},
+  "include": ["e2e"]
 }

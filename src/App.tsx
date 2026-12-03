@@ -1,698 +1,2044 @@
-import {AccountsWorkspace} from "@/components/accounts-workspace";
-import { AntigravityPage } from "@/components/antigravity-page";
-import { EstimatePage } from "@/components/usage-workspace-page";
-import { UsageWorkspaceProvider } from "@/components/usage-workspace-context";
-import { UsageRecoveryCard } from "@/components/usage-recovery-card";
-import { ScanWaitNotice } from "@/components/scan-wait-notice";
-import { CodexForecastCard } from "@/components/codex-forecast-card";
-import { CodexLimitsCard } from "@/components/codex-limits-card";
-import { CodexResetHistoryModal } from "@/components/codex-reset-history";
-import { DailyUsageTable } from "@/components/daily-usage-table";
-import { DashboardHeroCard } from "@/components/dashboard-hero-card";
-import { AppSidebar, clampSidebarWidth } from "@/components/app-sidebar";
-import { DashboardHeader, type DashboardView } from "@/components/dashboard-header";
-import { LoadingState } from "@/components/loading-state";
-import { LogPanel } from "@/components/log-panel";
-import { ModelsPage } from "@/components/models-page";
-import { MonthlyUsageTable } from "@/components/monthly-usage-table";
-import { ProjectUsageCard } from "@/components/project-usage-card";
-import { SettingsPage } from "@/components/settings-page";
-import { SessionUsageTable } from "@/components/session-usage-table";
-import { SessionDetailModal } from "@/components/session-detail-modal";
-import { SessionTabs, type SessionTab, type SessionTabCloseAction } from "@/components/session-tabs";
-import { ProjectSessionsModal } from "@/components/project-sessions-modal";
-import { RangeSwitcher } from "@/components/range-switcher";
-import { useRefreshShortcut } from "@/hooks/use-refresh-shortcut";
-import { isPrimaryShortcut } from "@/lib/keyboard-shortcuts";
-import { useUsageDashboard } from "@/hooks/use-usage-dashboard";
-import { buildMetricCards, getRangeLabel } from "@/lib/usage-dashboard";
-import { getReleaseNotes } from "@/lib/release-notes";
-import type { ScanResponse, SessionDetailRow } from "@/lib/api";
-import { useCodexAccounts } from "@/hooks/use-codex-accounts";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Sparkles, X, ChevronDown, ChevronUp, AlertTriangle, ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "@/lib/toast";
+import { invoke } from "@tauri-apps/api/core";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  ExternalLink,
+  MoreHorizontal,
+  Plus,
+  Search,
+} from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { Provider, VisibleApps } from "@/types";
+import { KNOWN_APP_TYPES, type AppTypeFilter } from "@/types/usage";
+import type { EnvConflict } from "@/types/env";
+import type { SubscriptionQuota } from "@/types/subscription";
+import { invalidateGrokCliLoginCaches } from "@/lib/query/subscription";
+import { providersQueryOptions, useProvidersQuery } from "@/lib/query/queries";
+import { useSettingsQuery } from "@/lib/query/settings";
+import { proxyKeys } from "@/lib/query/proxy";
+import { piApi } from "@/lib/api/pi";
+import { providersApi } from "@/lib/api/providers";
+import { settingsApi } from "@/lib/api/settings";
+import type { AppId, ProviderSwitchEvent } from "@/lib/api";
+import { checkAllEnvConflicts, checkEnvConflicts } from "@/lib/api/env";
+import { useProviderActions } from "@/hooks/useProviderActions";
+import { useCopilotVscodeSyncNotifications } from "@/hooks/useCopilotVscodeSyncStatus";
+import { openclawKeys, useOpenClawHealth } from "@/hooks/useOpenClaw";
+import { hermesKeys, useOpenHermesWebUI } from "@/hooks/useHermes";
+import { zcodeKeys } from "@/hooks/useZcode";
+import { hermesApi } from "@/lib/api/hermes";
+import type { ProviderEditorSave } from "@/lib/api/providers";
+import { useProxyStatus } from "@/hooks/useProxyStatus";
+import { useUsageCacheBridge } from "@/hooks/useUsageCacheBridge";
+import {
+  useTrayAppPageSeen,
+  useTrayNavigation,
+} from "@/hooks/useTrayNavigation";
+import { useTauriEvent } from "@/hooks/useTauriEvent";
+import {
+  CODEX_UNIFY_MIGRATION_FINISHED_EVENT,
+  showCodexUnifyMigrationFinished,
+  type CodexUnifyMigrationFinished,
+} from "@/utils/codexHistorySplitHint";
+import { useLastValidValue } from "@/hooks/useLastValidValue";
+import {
+  extractErrorMessage,
+  translateKimiProviderMutationError,
+  translatePiProviderMutationError,
+} from "@/utils/errorUtils";
+import { isTextEditableTarget } from "@/utils/domUtils";
+import { setZoom, stepZoom } from "@/lib/interfacePrefs";
+import { deepClone } from "@/utils/deepClone";
+import { isOfficialAccount } from "@/utils/providerCapabilities";
+import {
+  COPILOT_PROVIDER_ID_MAX,
+  normalizeCopilotProviderId,
+} from "@/config/copilotConfig";
+import { isLinux, isMac, isWindows } from "@/lib/platform";
+import {
+  APP_STORAGE_KEY,
+  appPageBelongsTo,
+  isAppPage,
+  isManagementView,
+  readStoredView,
+  sharedFeatureAppOf,
+  storeView,
+  type GlobalPage,
+  type SettingsSection,
+  type View,
+} from "@/lib/navigation";
+import { Sidebar } from "@/components/shell/Sidebar";
+import { useUpdate } from "@/contexts/UpdateContext";
+import { AutoUpdatePrompt } from "@/components/AutoUpdatePrompt";
+import { NewLayoutDialog } from "@/components/shell/NewLayoutDialog";
+import {
+  AppPageHeader,
+  WindowControlsContext,
+} from "@/components/shell/AppPageHeader";
+import { WindowControls } from "@/components/shell/WindowControls";
+import { APP_DISPLAY_NAME, AppGlyph } from "@/components/shell/AppGlyph";
+import { ProfileSwitcher } from "@/components/profiles/ProfileSwitcher";
+import { ProviderList } from "@/components/providers/ProviderList";
+import {
+  hasOpencodeDefinition,
+  isNativeOpencodeConfig,
+} from "@/components/providers/forms/helpers/opencodeFormUtils";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { OpenTerminalDialog } from "@/components/providers/OpenTerminalDialog";
+import { discardUnsavedChanges, hasUnsavedChanges } from "@/lib/unsavedChanges";
+import {
+  checkToolUpdatesInBackground,
+  useToolUpdatesAvailable,
+} from "@/components/apps/useToolManagement";
+import { EnvWarningBanner } from "@/components/env/EnvWarningBanner";
+import { SwitchModePanel } from "@/components/providers/mode/SwitchModePanel";
+import { proxyApi } from "@/lib/api/proxy";
+import type { AppMode, StartupAttachFailure } from "@/types/proxy";
+import { DeepLinkImportDialog } from "@/components/DeepLinkImportDialog";
+import { FirstRunNoticeDialog } from "@/components/FirstRunNoticeDialog";
+import { WhatsNewNotice } from "@/components/WhatsNewDialog";
+import { Button } from "@/components/ui/button";
+import { HoverTip } from "@/components/ui/hover-tip";
+import { PageTabs } from "@/components/ui/page-tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  useDisableCurrentOmo,
+  useDisableCurrentOmoSlim,
+} from "@/lib/query/omo";
+import { invalidatePiProviderCaches, usePiCurrentState } from "@/lib/query/pi";
+import { refreshAdditiveLiveState as refreshAdditiveLiveStateFor } from "@/lib/query/additiveLiveState";
+import OpenClawHealthBanner from "@/components/openclaw/OpenClawHealthBanner";
+import { DEFAULT_VISIBLE_APPS, orderAppIds } from "@/config/appConfig";
+import { EditProviderHost } from "@/components/providers/EditProviderHost";
+import { preloadOnIdle } from "@/lib/preloadOnIdle";
+import { useCreateEditProviderStore } from "@/components/providers/editProviderStore";
+import {
+  APP_IDS,
+  APP_IDS_WITH,
+  type AppIdWith,
+  appHas,
+} from "@/config/appSpecs";
 
-function isSameSession(first: SessionDetailRow, second: SessionDetailRow) {
-  return first.threadId && second.threadId ? first.threadId === second.threadId : first.path === second.path;
-}
+// Keep the provider page and event listeners ready at startup. Editors, charts
+// and secondary pages are loaded when the user first opens them.
+const loadAddProviderDialog = () =>
+  import("@/components/providers/AddProviderDialog");
+const AddProviderDialog = lazy(() =>
+  loadAddProviderDialog().then((m) => ({
+    default: m.AddProviderDialog,
+  })),
+);
+const SettingsPage = lazy(() =>
+  import("@/components/settings/SettingsPage").then((m) => ({
+    default: m.SettingsPage,
+  })),
+);
+const AccountsPage = lazy(() => import("@/tokenvane/AccountsPage"));
+const HomePage = lazy(() => import("@/tokenvane/HomePage"));
+const ManagementPage = lazy(() => import("@/tokenvane/ManagementPage"));
+const AppsPage = lazy(() =>
+  import("@/components/apps/AppsPage").then((m) => ({ default: m.AppsPage })),
+);
+const TokenVanePage = lazy(() => import("@/tokenvane/TokenVanePage"));
+const UsagePage = lazy(() =>
+  import("@/components/usage/UsagePage").then((m) => ({
+    default: m.UsagePage,
+  })),
+);
+const SessionManagerPage = lazy(() =>
+  import("@/components/sessions/SessionManagerPage").then((m) => ({
+    default: m.SessionManagerPage,
+  })),
+);
+const UsageScriptModal = lazy(() => import("@/components/UsageScriptModal"));
+const UnifiedMcpPanel = lazy(() => import("@/components/mcp/UnifiedMcpPanel"));
+const PromptPanel = lazy(() => import("@/components/prompts/PromptPanel"));
+const UnifiedSkillsPanel = lazy(
+  () => import("@/components/skills/UnifiedSkillsPanel"),
+);
+const PluginsPage = lazy(() =>
+  import("@/components/plugins/PluginsPage").then((m) => ({
+    default: m.PluginsPage,
+  })),
+);
+const WorkspaceFilesPanel = lazy(
+  () => import("@/components/workspace/WorkspaceFilesPanel"),
+);
+const EnvPanel = lazy(() => import("@/components/openclaw/EnvPanel"));
+const ToolsPanel = lazy(() => import("@/components/openclaw/ToolsPanel"));
+const AgentsDefaultsPanel = lazy(
+  () => import("@/components/openclaw/AgentsDefaultsPanel"),
+);
+const HermesMemoryPanel = lazy(
+  () => import("@/components/hermes/HermesMemoryPanel"),
+);
+const HermesMemorySaveButton = lazy(() =>
+  import("@/components/hermes/HermesMemoryPanel").then((m) => ({
+    default: m.HermesMemorySaveButton,
+  })),
+);
 
-export default function App() {
-  return <UsageWorkspaceProvider><Application /></UsageWorkspaceProvider>;
-}
-
-function Application() {
-  const { t, i18n } = useTranslation();
-  const [showNotes, setShowNotes] = useState(false);
-  const accounts = useCodexAccounts();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem("sidebar_collapsed") === "true";
-    } catch {
-      return false;
-    }
-  });
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    try {
-      const saved = localStorage.getItem("sidebar_width");
-      return saved !== null && Number.isFinite(Number(saved)) ? clampSidebarWidth(Number(saved)) : 240;
-    } catch {
-      return 240;
-    }
-  });
-  const [settingsReturnView, setSettingsReturnView] = useState<DashboardView>("dashboard");
-  const [selectedSessionDate, setSelectedSessionDate] = useState<string | null>(null);
-  const [selectedProjectForModal, setSelectedProjectForModal] = useState<{
-    project: string;
-    displayName: string;
-    codexProjectId?: string;
-    codexProjectName?: string;
-    codexProjectRoot?: string;
-    totalTokens: number;
-    costUSD: number;
-  } | null>(null);
-  const [selectedProjectFilter, setSelectedProjectFilter] = useState<string | null>(null);
-  const clearProjectFilter = useCallback(() => setSelectedProjectFilter(null), []);
-  const [projectDataRevision, setProjectDataRevision] = useState(0);
-  const [sessionTabs, setSessionTabs] = useState<{ tabs: SessionTab[]; selectedId: number | null }>({ tabs: [], selectedId: null });
-  const nextTabId = useRef(0);
-  const sessionListFocus = useRef<HTMLElement | null>(null);
-  const [isResetHistoryOpen, setIsResetHistoryOpen] = useState(false);
-  const {
-    view,
-    range,
-    overview,
-    monthlyUsage,
-    codexLimits,
-    currentQuota,
-    codexLimitsError,
-    isLimitsRefreshing,
-    isWindowActivating,
-    windowActivationStatus,
-    windowActivationError,
-    forecast,
-    isScanning,
-    hasScanned,
-    scanError,
-    diagnostics,
-    diagnosticsError,
-    isLimitsLoading,
-    isResetLoading,
-    resetError,
-    handleCodexHomeChange,
-    latestCodexReset,
-    recentCodexResets,
-    scanMessage,
-    error,
-    isLoading,
-    isMonthlyLoading,
-    isRefreshing,
-    isResetting,
-    isExporting,
-    lastRescanDurationMs,
-    updateInfo,
-    isUpdateChecking,
-    updateCheckError,
-    updateInstallStatus,
-    updateProgress,
-    updateInstallError,
-    isUpdateDismissed,
-    launchAtLogin,
-    launchAtLoginError,
-    isLaunchAtLoginUpdating,
-    showSessionCredits,
-    setShowSessionCredits,
-    showLogsTab,
-    setShowLogsTab,
-    autoRefreshIntervalMinutes,
-    setAutoRefreshIntervalMinutes,
-    sessions,
-    isSessionsLoading,
-    handleViewChange,
-    handleRangeChange,
-    handlePricingRefreshed,
-    handleLocalScanComplete,
-    handleRefresh,
-    handleLimitsRefresh,
-    handleActivateCodexWindow,
-    handleReset,
-    handleExport,
-    handleDismissUpdate,
-    handleManualUpdateCheck,
-    handleUpgrade,
-    handleOpenUpdateRelease,
-    handleOpenResetCredits,
-    handleLaunchAtLoginChange,
-    trayTitleShow,
-    handleTrayTitleShowChange,
-    trayMenuShow,
-    handleTrayMenuShowChange,
-    trayCountdownUnits,
-    handleTrayCountdownUnitChange,
-  } = useUsageDashboard(accounts.list, sessionTabs.tabs.length > 0);
-
-  const activeSessionId = view === "settings" ? null : sessionTabs.selectedId;
-  const showSessionTabs = view !== "settings" && sessionTabs.tabs.length > 0;
-  const projectActive = !!selectedProjectForModal && view !== "settings" && activeSessionId === null && !isResetHistoryOpen;
-
-  useEffect(() => {
-    setSessionTabs((current) => {
-      if (!current.tabs.length || !sessions.length) return current;
-      const byPath = new Map(sessions.map((session) => [session.path, session]));
-      const byThread = new Map(sessions.map((session) => [session.threadId, session]));
-      const tabs = current.tabs.map((tab) => {
-        const session = (tab.session.threadId ? byThread.get(tab.session.threadId) : undefined) ?? byPath.get(tab.session.path);
-        return session && session !== tab.session && isSameSession(tab.session, session) ? { ...tab, session } : tab;
-      });
-      return tabs.some((tab, index) => tab !== current.tabs[index]) ? { ...current, tabs } : current;
-    });
-  }, [sessions]);
-
-  useLayoutEffect(() => {
-    const opener = sessionListFocus.current;
-    if (activeSessionId !== null || view === "settings" || !opener?.isConnected) return;
-    opener.focus({ preventScroll: true });
-    if (document.activeElement === opener) return;
-    // Let WebKit lay out the project list after the tab strip changes height.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => opener.focus({ preventScroll: true }));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [activeSessionId, view]);
-
-  const openSession = useCallback((session: SessionDetailRow) => {
-    if (document.activeElement instanceof HTMLElement) sessionListFocus.current = document.activeElement;
-    const id = ++nextTabId.current;
-    setSessionTabs((current) => {
-      const existing = current.tabs.find((tab) => isSameSession(tab.session, session));
-      return existing
-        ? { ...current, selectedId: existing.id }
-        : { tabs: [...current.tabs, { id, session }], selectedId: id };
-    });
-  }, []);
-
-  const selectSessionTab = (selectedId: number | null) => {
-    setSessionTabs((current) => ({ ...current, selectedId }));
-  };
-
-  const closeSessionTab = useCallback((id?: number, action: SessionTabCloseAction = "close") => {
-    setSessionTabs((current) => {
-      const closingId = id ?? current.selectedId;
-      const index = current.tabs.findIndex((tab) => tab.id === closingId);
-      if (index < 0) return current;
-      let tabs: SessionTab[];
-      switch (action) {
-        case "close": tabs = current.tabs.filter((tab) => tab.id !== closingId); break;
-        case "others": tabs = [current.tabs[index]]; break;
-        case "after": tabs = current.tabs.slice(0, index + 1); break;
-        case "all": tabs = []; break;
-      }
-      const keepSelection = current.selectedId === null || tabs.some((tab) => tab.id === current.selectedId);
-      return { tabs, selectedId: keepSelection ? current.selectedId : (tabs[index] ?? tabs.at(-1))?.id ?? null };
-    });
-  }, []);
-
-  const handleSessionScanComplete = useCallback(async (session: SessionDetailRow, previousPath: string, scan: ScanResponse) => {
-    setSessionTabs((current) => ({
-      ...current,
-      tabs: current.tabs.map((tab) => tab.session.path === previousPath || isSameSession(tab.session, session) ? { ...tab, session } : tab),
-    }));
-    setProjectDataRevision((value) => value + 1);
-    await handleLocalScanComplete(scan, session, previousPath);
-  }, [handleLocalScanComplete]);
-
-  const syncAccountsWithLiveLimits = useEffectEvent(() => {
-    if (codexLimits?.authContext && codexLimits.authContext !== accounts.list?.authContext) void accounts.reload();
-  });
-  useEffect(() => { syncAccountsWithLiveLimits(); }, [codexLimits?.authContext]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("sidebar_collapsed", String(sidebarCollapsed));
-      localStorage.setItem("sidebar_width", String(sidebarWidth));
-    } catch {
-      // Keep the sidebar usable when local storage is unavailable.
-    }
-  }, [sidebarCollapsed, sidebarWidth]);
-
-  useEffect(() => {
-    const preventContextMenu = (event: MouseEvent) => {
-      event.preventDefault();
-    };
-
-    window.addEventListener("contextmenu", preventContextMenu);
-    return () => window.removeEventListener("contextmenu", preventContextMenu);
-  }, []);
-
-  const isRateLimitError = !!(
-    updateInfo?.releaseNotes?.includes("GitHub API rate limit exceeded") ||
-    updateInfo?.releaseNotes?.includes("GitHub API 访问受限")
-  );
-
-  const parsedReleaseNotes = useMemo(() => {
-    if (!updateInfo?.releaseNotes) return "";
-    return getReleaseNotes(updateInfo.releaseNotes, i18n.resolvedLanguage ?? i18n.language);
-  }, [updateInfo?.releaseNotes, i18n.language, i18n.resolvedLanguage]);
-
-  const metrics = overview ? buildMetricCards(overview, range, t) : [];
-  const projects = overview?.projects ?? [];
-  const loadingTitle = overview ? t("loading.loading_range", { range: getRangeLabel(range, t) }) : t("loading.preparing_cache");
-  const loadingDescription = overview
-    ? t("loading.selected_window_desc")
-    : t("loading.cached_snapshot_desc");
-  const awaitingFirstScan = !hasScanned && !overview?.updatedAt;
-  const showRecovery = !isLoading && (awaitingFirstScan || !!scanError || !!error || (view === "dashboard" && (!overview || overview.totals.totalTokens === 0)));
-  const showDashboard = !isLoading && !awaitingFirstScan && overview && (overview.totals.totalTokens > 0 || overview.models.length > 0);
-  const isInstallingUpdate = updateInstallStatus === "downloading";
-  const isUpdateInstalled = updateInstallStatus === "installed";
-  const updateButtonLabel = isUpdateInstalled
-    ? t("update.restart_now")
-    : isInstallingUpdate
-      ? updateProgress.percent === null
-        ? t("update.downloading")
-        : t("update.downloading_progress", { percent: updateProgress.percent })
-      : t("update.upgrade_now");
-
-  const navigate = (nextView: DashboardView) => {
-    if (nextView === "settings") {
-      if (view !== "settings") setSettingsReturnView(view);
-    } else if (view !== "settings" || nextView !== settingsReturnView) {
-      if (nextView !== "sessions") {
-        setSelectedSessionDate(null);
-        setSelectedProjectFilter(null);
-      }
-      sessionListFocus.current = null;
-      setSelectedProjectForModal(null);
-      selectSessionTab(null);
-    }
-    setIsResetHistoryOpen(false);
-    void handleViewChange(nextView);
-  };
-
-  const hasModal = projectActive || activeSessionId !== null || isResetHistoryOpen;
-  const hasOpenDialog = () => document.querySelector('[role="dialog"]:not([aria-hidden="true"]), [role="menu"], [role="listbox"]');
-  useRefreshShortcut(() => {
-    if (!hasModal && !hasOpenDialog() && view !== "settings" && view !== "accounts" && view !== "servers" && view !== "antigravity" && view !== "estimate" && view !== "explore" && view !== "pricing" && !isLoading && !isScanning && !isRefreshing && !isResetting && isExporting === null) {
-      void handleRefresh();
-    }
-  });
-
-  const handleNavigationKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.altKey) return;
-    const pages: DashboardView[] = ["estimate", "accounts", "servers", "settings"];
-    const nextView = isPrimaryShortcut(event) ? (event.key === "," ? "settings" : pages[Number(event.key) - 1]) : undefined;
-    const toggleSidebar = isPrimaryShortcut(event, true) && event.key.toLowerCase() === "l";
-    if (!nextView && !toggleSidebar) return;
-    event.preventDefault();
-    if (event.repeat || hasModal || hasOpenDialog()) return;
-    if (toggleSidebar && view !== "settings") setSidebarCollapsed((collapsed) => !collapsed);
-    else if (nextView) navigate(nextView);
-  });
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => handleNavigationKey(event);
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, []);
-
+function PageLoading() {
+  const { t } = useTranslation();
   return (
-    <div className="relative flex h-screen overflow-hidden bg-background text-foreground">
-      <div data-tauri-drag-region data-session-tabs-open={showSessionTabs || undefined} aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-[var(--window-controls-height)] select-none" />
-        <AppSidebar
-          view={view}
-          onViewChange={navigate}
-          collapsed={sidebarCollapsed}
-          onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
-          width={sidebarWidth}
-          onWidthChange={setSidebarWidth}
-          showLogsTab={showLogsTab}
-          limits={null}
-        />
-      <div className="relative flex min-w-0 flex-1 flex-col bg-background">
-      {showSessionTabs ? (
-        <SessionTabs
-          tabs={sessionTabs.tabs}
-          selectedId={activeSessionId}
-          onSelect={selectSessionTab}
-          onClose={closeSessionTab}
-          onBack={() => selectSessionTab(null)}
-        />
-      ) : (
-        <div aria-hidden="true" className="h-[var(--window-controls-height)] shrink-0" />
-      )}
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden [container-type:inline-size] [container-name:app-content]" data-app-content>
-      {view === "settings" ? (
-        <div className="mx-auto w-full max-w-layout shrink-0 px-6 pt-4 content-sm:px-8 content-lg:px-10">
-          <header className="flex items-center gap-3 border-b border-border/80 pb-3">
-            <Button variant="secondary" size="sm" onClick={() => navigate(settingsReturnView === "logs" && !showLogsTab ? "dashboard" : settingsReturnView)}>
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              {t("common.back")}
-            </Button>
-          </header>
-        </div>
-      ) : null}
-      <div
-        className="min-h-0 flex-1 overflow-y-auto"
-        aria-hidden={hasModal || undefined}
-        inert={hasModal || undefined}
-      >
-      <div className={`relative mx-auto flex min-h-full w-full max-w-layout flex-col px-6 pb-8 content-sm:px-8 content-lg:px-10 ${view === "settings" ? "pt-0" : "pt-4"}`}>
-        {view !== "settings" && view !== "accounts" && view !== "servers" && view !== "antigravity" && view !== "estimate" && view !== "explore" && view !== "pricing" ? <DashboardHeader
-          updateInfo={updateInfo}
-          isUpdateDismissed={isUpdateDismissed}
-          updateInstallStatus={updateInstallStatus}
-          updateProgress={updateProgress}
-          onUpgrade={() => void handleUpgrade()}
-          onRefresh={() => void handleRefresh()}
-          isRefreshing={isRefreshing || isScanning}
-          isBusy={isLoading || isScanning || isRefreshing || isResetting || isExporting !== null}
-          overview={overview}
-          scanMessage={scanError ? t("recovery.last_scan_failed") : scanMessage}
-          syncFailed={!!scanError}
-          lastRescanDurationMs={lastRescanDurationMs}
-        /> : null}
-
-        <main id={`page-${view}`} role={view === "settings" ? undefined : "tabpanel"} aria-labelledby={view === "settings" ? undefined : `${view}-nav-tab`} className={view === "dashboard" ? "flex-1 py-3" : "flex-1 py-4"}>
-          {updateInfo?.hasUpdate && !isUpdateDismissed ? (
-            <div className="mb-6 overflow-hidden rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/60 via-purple-50/40 to-indigo-50/20 p-5 text-card-foreground shadow-sm backdrop-blur-md transition-all duration-300 hover:border-indigo-200 hover:shadow-md dark:border-indigo-500/20 dark:bg-gradient-to-r dark:from-indigo-950/35 dark:via-purple-950/20 dark:to-indigo-950/10 dark:hover:border-indigo-500/30">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-4">
-                  <div className="mt-1 flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
-                    <Sparkles className="h-5 w-5 animate-pulse" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="font-semibold text-foreground flex items-center gap-2">
-                      {t("update.new_version", { version: updateInfo.latestVersion })}
-                      <span className="inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-medium text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300">
-                        {t("update.latest_badge")}
-                      </span>
-                    </h3>
-                    <p className="text-sm text-muted-foreground leading-normal">
-                      {t("update.banner_text", { currentVersion: updateInfo.currentVersion })}
-                      {updateInfo.releaseName ? ` "${updateInfo.releaseName}"` : ""}
-                    </p>
-                    
-                    {updateInfo.releaseNotes ? (
-                      <div className="pt-2">
-                        <button
-                          type="button"
-                          className="flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition"
-                          onClick={() => setShowNotes(!showNotes)}
-                        >
-                          {showNotes ? (
-                            <>
-                              {t("update.hide_release_notes")} <ChevronUp className="h-3 w-3" />
-                            </>
-                          ) : (
-                            <>
-                              {t("update.view_release_notes")} <ChevronDown className="h-3 w-3" />
-                            </>
-                          )}
-                        </button>
-                        
-                        {showNotes ? (
-                          isRateLimitError ? (
-                            <div className="mt-2 rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-500/20 p-3 text-xs text-amber-800 dark:text-amber-300 leading-normal flex items-start gap-2 select-text font-sans">
-                              <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                              <div className="whitespace-pre-wrap">
-                                {t("update.rate_limit_error")}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="mt-2 max-h-36 overflow-y-auto rounded-lg bg-indigo-50/50 dark:bg-black/25 p-3 text-xs text-muted-foreground border border-indigo-100 dark:border-white/5 font-mono whitespace-pre-wrap leading-relaxed select-text">
-                              {parsedReleaseNotes}
-                            </div>
-                          )
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {updateInstallError ? (
-                      <div className="pt-2 text-xs text-error dark:text-red-400">
-                        {updateInstallError}
-                        {updateInfo.releaseUrl ? (
-                          <button
-                            type="button"
-                            className="ml-2 font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
-                            onClick={() => void handleOpenUpdateRelease()}
-                          >
-                            {t("update.view_release")}
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {isInstallingUpdate ? (
-                      <div className="pt-2">
-                        <div
-                          className="h-1.5 overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-500/15"
-                          role="progressbar"
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-valuenow={updateProgress.percent ?? undefined}
-                        >
-                          <div
-                            className={`h-full rounded-full bg-indigo-600 transition-all duration-300 dark:bg-indigo-400 ${
-                              updateProgress.percent === null ? "w-1/2 animate-pulse" : ""
-                            }`}
-                            style={updateProgress.percent === null ? undefined : { width: `${updateProgress.percent}%` }}
-                          />
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-                
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm"
-                    onClick={() => void handleUpgrade()}
-                    disabled={isInstallingUpdate}
-                  >
-                    {updateButtonLabel}
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={handleDismissUpdate}
-                    className="rounded-lg p-1.5 text-muted-foreground hover:bg-indigo-100/50 dark:hover:bg-white/5 hover:text-foreground transition"
-                    aria-label={t("update.dismiss_aria")}
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          <ScanWaitNotice active={view !== "accounts" && view !== "servers" && view !== "antigravity" && view !== "estimate" && view !== "explore" && view !== "pricing" && (isLoading || isScanning)} diagnostics={diagnostics} />
-          {showRecovery && view !== "settings" && view !== "accounts" && view !== "servers" && view !== "antigravity" && view !== "estimate" && view !== "explore" && view !== "pricing" ? (
-            <UsageRecoveryCard
-              scanning={isScanning}
-              pending={awaitingFirstScan && isScanning}
-              error={scanError || error}
-              diagnostics={diagnostics}
-              diagnosticsError={diagnosticsError}
-              hasCachedData={!!overview?.updatedAt}
-              busy={isRefreshing || isResetting}
-              onRetry={() => void handleRefresh()}
-              onDetect={() => void handleCodexHomeChange(false)}
-              onChoose={() => void handleCodexHomeChange(true)}
-              onExpandRange={() => void handleRangeChange("365d")}
-            />
-          ) : null}
-
-          {isLoading && view !== "accounts" && view !== "servers" && view !== "antigravity" && view !== "estimate" && view !== "explore" && view !== "pricing" ? <LoadingState title={loadingTitle} description={loadingDescription} /> : null}
-
-          {view === "accounts" ? <AccountsWorkspace accounts={accounts} /> : null}
-          {view === "servers" ? <EstimatePage mode="sources" onNavigate={navigate} /> : null}
-          {view === "antigravity" ? <AntigravityPage quotaOnly /> : null}
-          {view === "estimate" ? <EstimatePage onNavigate={navigate} /> : null}
-          {view === "explore" ? <EstimatePage mode="explore" onNavigate={navigate} /> : null}
-          {view === "pricing" ? <EstimatePage mode="pricing" onNavigate={navigate} /> : null}
-
-          {view === "monthly" && isMonthlyLoading ? (
-            <LoadingState title={t("loading.loading_monthly")} description={t("loading.natural_month_desc")} />
-          ) : null}
-
-          {view === "sessions" && isSessionsLoading ? (
-            <LoadingState title={t("loading.loading_sessions")} description={t("loading.session_logs_desc")} />
-          ) : null}
-
-          {showDashboard && view === "dashboard" && overview ? (
-            <div className="space-y-5">
-              <DashboardHeroCard
-                overview={overview}
-                range={range}
-                isBusy={isLoading || isRefreshing || isResetting || isExporting !== null}
-                isExporting={isExporting}
-                onRangeChange={handleRangeChange}
-                onExport={(format) => void handleExport(format)}
-                metrics={metrics}
-                codexLimits={codexLimits}
-              />
-
-              <div className="min-w-0">
-                <CodexLimitsCard
-                  limits={codexLimits}
-                  isLimitsLoading={isLimitsLoading}
-                  limitsError={codexLimitsError}
-                  isResetLoading={isResetLoading}
-                  resetError={resetError}
-                  latestReset={latestCodexReset}
-                  recentResets={recentCodexResets}
-                  onOpenResetHistory={() => setIsResetHistoryOpen(true)}
-                  onOpenResetCredits={() => void handleOpenResetCredits()}
-                />
-              </div>
-              <CodexForecastCard {...forecast} resets={recentCodexResets} onRefresh={() => void forecast.refresh()} />
-            </div>
-          ) : null}
-
-          {!isLoading && view === "models" && overview ? (
-            <ModelsPage models={overview.models} range={range} onRangeChange={handleRangeChange} onPricingRefreshed={handlePricingRefreshed} />
-          ) : null}
-
-          {!isLoading && view === "projects" && overview ? (
-            <div className="space-y-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="text-xl font-bold tracking-tight text-foreground">{t("projects.title")}</h2>
-                  <p className="text-sm text-muted-foreground">{t("projects.subtitle")}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <RangeSwitcher value={range} onChange={handleRangeChange} />
-                </div>
-              </div>
-              <ProjectUsageCard
-                projects={projects}
-                projectDaily={overview.projectDaily}
-                onProjectClick={(proj) => setSelectedProjectForModal(proj)}
-              />
-            </div>
-          ) : null}
-
-          {!isLoading && view === "daily" && overview ? (
-            <div className="space-y-4">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="text-xl font-bold tracking-tight text-foreground">{t("daily.title", { defaultValue: "Daily Usage Details" })}</h2>
-                  <p className="text-sm text-muted-foreground">{t("daily.subtitle")}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <RangeSwitcher value={range} onChange={handleRangeChange} />
-                </div>
-              </div>
-              <DailyUsageTable
-                range={range}
-                daily={overview.daily}
-                onRowClick={(date) => {
-                  setSelectedSessionDate(date);
-                  void handleViewChange("sessions");
-                }}
-              />
-            </div>
-          ) : null}
-
-          {!isLoading && view === "monthly" && !isMonthlyLoading && monthlyUsage ? (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-bold tracking-tight text-foreground">{t("monthly.title")}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {t("monthly.subtitle", { start: monthlyUsage.startMonth, end: monthlyUsage.endMonth, tz: monthlyUsage.timezone })}
-                </p>
-              </div>
-              <MonthlyUsageTable data={monthlyUsage} />
-            </div>
-          ) : null}
-
-          {!isLoading && view === "sessions" && !isSessionsLoading ? (
-            <SessionUsageTable
-              sessions={sessions}
-              showSessionCredits={showSessionCredits}
-              creditsActive={!hasModal}
-              initialExpandedDate={selectedSessionDate}
-              selectedProject={selectedProjectFilter}
-              onClearProjectFilter={clearProjectFilter}
-              onSessionClick={openSession}
-            />
-          ) : null}
-
-          {!isLoading && view === "settings" ? (
-            <SettingsPage
-              isResetting={isResetting}
-              isDisabled={isLoading || isMonthlyLoading || isRefreshing || isResetting || isExporting !== null}
-              onReset={() => void handleReset()}
-              updateInfo={updateInfo}
-              isUpdateChecking={isUpdateChecking}
-              updateCheckError={updateCheckError}
-              updateInstallStatus={updateInstallStatus}
-              updateProgress={updateProgress}
-              updateInstallError={updateInstallError}
-              onCheckUpdates={() => void handleManualUpdateCheck()}
-              onUpgrade={() => void handleUpgrade()}
-              onOpenUpdateRelease={() => void handleOpenUpdateRelease()}
-              launchAtLogin={launchAtLogin}
-              launchAtLoginError={launchAtLoginError}
-              isLaunchAtLoginUpdating={isLaunchAtLoginUpdating}
-              onLaunchAtLoginChange={(enabled) => void handleLaunchAtLoginChange(enabled)}
-              showSessionCredits={showSessionCredits}
-              onShowSessionCreditsChange={setShowSessionCredits}
-              showLogsTab={showLogsTab}
-              onShowLogsTabChange={setShowLogsTab}
-              autoRefreshIntervalMinutes={autoRefreshIntervalMinutes}
-              onAutoRefreshIntervalChange={setAutoRefreshIntervalMinutes}
-              trayTitleShow={trayTitleShow}
-              onTrayTitleShowChange={handleTrayTitleShowChange}
-              trayMenuShow={trayMenuShow}
-              onTrayMenuShowChange={handleTrayMenuShowChange}
-              trayCountdownUnits={trayCountdownUnits}
-              onTrayCountdownUnitChange={handleTrayCountdownUnitChange}
-              codexLimits={currentQuota.limits}
-            />
-          ) : null}
-
-          <div className={!isLoading && view === "logs" ? "block" : "hidden"}>
-            <LogPanel isActive={!isLoading && view === "logs"} />
-          </div>
-
-
-        </main>
-      </div>
-      </div>
-      {selectedProjectForModal && (
-        <ProjectSessionsModal
-          project={selectedProjectForModal}
-          showSessionCredits={showSessionCredits}
-          range={range}
-          onSessionClick={openSession}
-          isActive={projectActive}
-          dataRevision={projectDataRevision}
-          onScanComplete={handleLocalScanComplete}
-          onClose={() => setSelectedProjectForModal(null)}
-          onGoToSessions={(projectPath) => {
-            setSelectedProjectForModal(null);
-            setSelectedProjectFilter(projectPath);
-            setSelectedSessionDate(null);
-            void handleViewChange("sessions");
-          }}
-        />
-      )}
-      {sessionTabs.tabs.map(({ id, session }) => (
-        <div key={id} id={`session-panel-${id}`} role="tabpanel" aria-labelledby={`session-tab-${id}`} aria-hidden={id !== activeSessionId} inert={id !== activeSessionId} className={`absolute inset-0 z-50 ${id === activeSessionId ? "" : "invisible"}`}>
-          <SessionDetailModal
-            session={session}
-            isActive={id === activeSessionId}
-            showSessionCredits={showSessionCredits}
-            onScanComplete={handleSessionScanComplete}
-            onClose={closeSessionTab}
-          />
-        </div>
-      ))}
-      {isResetHistoryOpen ? (
-        <CodexResetHistoryModal onClose={() => setIsResetHistoryOpen(false)} />
-      ) : null}
-      </div>
-      </div>
+    <div
+      role="status"
+      className="flex flex-1 items-center justify-center text-sm text-fg-2"
+    >
+      {t("common.loading")}
     </div>
   );
 }
+
+interface SyncStatusUpdatedPayload {
+  source?: string;
+  status?: string;
+  error?: string;
+}
+
+type OpenClawConfigTab = "env" | "tools" | "agents";
+
+const getInitialApp = (): AppId => {
+  const saved = localStorage.getItem(APP_STORAGE_KEY) as AppId | null;
+  if (saved && APP_IDS.includes(saved)) {
+    return saved;
+  }
+  return "claude";
+};
+
+function App() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const { hasUpdate } = useUpdate();
+
+  const [activeApp, setActiveApp] = useState<AppId>(getInitialApp);
+  const sharedFeatureApp = sharedFeatureAppOf(activeApp);
+  const [currentView, setCurrentView] = useState<View>(readStoredView);
+  const [settingsSection, setSettingsSection] =
+    useState<SettingsSection>("general");
+  const [appConfigScrollTarget, setAppConfigScrollTarget] = useState<AppId>();
+  // 进设置前停留的页面：设置目录里的「← 返回」回到这里
+  const settingsReturnViewRef = useRef<View>("providers");
+  const [openclawConfigTab, setOpenclawConfigTab] =
+    useState<OpenClawConfigTab>("env");
+  const [promptsApp, setPromptsApp] = useState<AppId>(() =>
+    appHas(sharedFeatureApp, "prompts") ? sharedFeatureApp : "claude",
+  );
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [hasOpenedAdd, setHasOpenedAdd] = useState(false);
+  useEffect(() => {
+    if (isAddOpen) setHasOpenedAdd(true);
+  }, [isAddOpen]);
+  // 供应商搜索面板：页头按钮和 ⌘F 都能打开；换应用或离开供应商页就收起
+  const [providerSearchOpen, setProviderSearchOpen] = useState(false);
+  const [connectionStatusSlot, setConnectionStatusSlot] =
+    useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    setProviderSearchOpen(false);
+  }, [activeApp, currentView]);
+  // 供应商页顶部正在看的那格（直连 / 路由 / 聚合），由 SwitchModePanel 报上来。打开新增、
+  // 编辑时记下当时那格（新增记在 formModeView，编辑随供应商记进 editProviderStore），
+  // 表单按它选布局：在聚合那格打开就是聚合的简化表单。
+  const [providerModeView, setProviderModeView] = useState<{
+    app: AppId;
+    view: AppMode;
+  } | null>(null);
+  const [formModeView, setFormModeView] = useState<AppMode>();
+  const handleProviderModeViewChange = useCallback(
+    (app: AppId, view: AppMode) => setProviderModeView({ app, view }),
+    [],
+  );
+  // 托盘里点了直连下需要路由的那家：打开应用页后弹「需要路由」对话框
+  const [trayNeedsRoute, setTrayNeedsRoute] = useState<{
+    app: AppId;
+    providerId: string;
+    nonce: number;
+  } | null>(null);
+  const [mcpManagementBusy, setMcpManagementBusy] = useState(false);
+  const [skillsNavigationBusy, setSkillsNavigationBusy] = useState(false);
+  const [promptNavigationBusy, setPromptNavigationBusy] = useState(false);
+
+  useEffect(() => {
+    storeView(currentView);
+  }, [currentView]);
+
+  const { data: settingsData } = useSettingsQuery();
+  useCopilotVscodeSyncNotifications(settingsData?.copilotVscode);
+  // Windows 一律去掉系统标题栏，用页头里的应用内窗口按钮；Linux 由设置决定
+  const useAppWindowControls =
+    isWindows() || (isLinux() && (settingsData?.useAppWindowControls ?? false));
+  const visibleApps = useMemo<VisibleApps>(
+    () => ({
+      ...DEFAULT_VISIBLE_APPS,
+      ...settingsData?.visibleApps,
+    }),
+    [settingsData?.visibleApps],
+  );
+
+  const getFirstVisibleApp = (): AppId => {
+    return (
+      orderAppIds(settingsData?.appOrder).find((app) => visibleApps[app]) ??
+      "claude"
+    );
+  };
+
+  useEffect(() => {
+    if (!visibleApps[activeApp]) {
+      setActiveApp(getFirstVisibleApp());
+    }
+  }, [visibleApps, activeApp]);
+
+  // 启动后把其他可见应用的供应商列表预取进缓存：第一次切过去直接有数据，不先画骨架
+  const providersPrefetchedRef = useRef(false);
+  useEffect(() => {
+    if (!settingsData || providersPrefetchedRef.current || !isManagementView(currentView)) return;
+    providersPrefetchedRef.current = true;
+    for (const app of APP_IDS) {
+      if (app !== activeApp && visibleApps[app]) {
+        void queryClient.prefetchQuery(providersQueryOptions(app));
+      }
+    }
+  }, [settingsData, visibleApps, activeApp, queryClient,currentView]);
+
+  // 「启动时检查应用更新」（默认关）：打开了才在后台查一次，查到新版本侧栏「应用」上出现圆点
+  const checkToolUpdatesOnStartup =
+    settingsData?.checkToolUpdatesOnStartup ?? false;
+  const toolUpdatesAvailable = useToolUpdatesAvailable();
+  const startupToolCheckDoneRef = useRef(false);
+  useEffect(() => {
+    if (!checkToolUpdatesOnStartup || startupToolCheckDoneRef.current) return;
+    startupToolCheckDoneRef.current = true;
+    void checkToolUpdatesInBackground();
+  }, [checkToolUpdatesOnStartup]);
+
+  // 启动时没能接上路由 / 聚合、已退回直连的应用：在对应的应用页提示一次并给「重试」
+  const [startupFailures, setStartupFailures] = useState<
+    StartupAttachFailure[]
+  >([]);
+  useEffect(() => {
+    proxyApi
+      .takeStartupAttachFailures()
+      .then((failures) => {
+        if (failures?.length) setStartupFailures(failures);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  // 应用专属页（工作区、记忆…）只属于它的应用；换了应用就回到供应商页
+  useEffect(() => {
+    if (isAppPage(currentView) && !appPageBelongsTo(currentView, activeApp)) {
+      setCurrentView("providers");
+    }
+  }, [activeApp, currentView]);
+
+  // 正在编辑的供应商不放 App 的 state：开关编辑页时不让整个 App 和列表重渲染
+  const editProviderStore = useCreateEditProviderStore();
+  // 新增页和编辑页共用的表单很大，启动后空闲时先拉好（编辑页在 EditProviderHost 里预取）
+  useEffect(() => preloadOnIdle(loadAddProviderDialog), []);
+  const [usageProvider, setUsageProvider] = useState<Provider | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    provider: Provider;
+    action: "remove" | "delete";
+  } | null>(null);
+  const [terminalProvider, setTerminalProvider] = useState<Provider | null>(
+    null,
+  );
+  const [envConflicts, setEnvConflicts] = useState<EnvConflict[]>([]);
+  const [showEnvBanner, setShowEnvBanner] = useState(false);
+
+  const effectiveUsageProvider = useLastValidValue(usageProvider);
+  const mainScrollRef = useRef<HTMLElement>(null);
+  const providerScrollContainerRef = useRef<HTMLDivElement>(null);
+
+  useUsageCacheBridge();
+
+  useLayoutEffect(() => {
+    if (currentView !== "providers") return;
+
+    for (const container of [
+      mainScrollRef.current,
+      providerScrollContainerRef.current,
+    ]) {
+      if (container) {
+        container.scrollTop = 0;
+        container.scrollLeft = 0;
+      }
+    }
+  }, [activeApp, currentView]);
+
+  const { isRunning: isProxyRunning, takeoverStatus } = useProxyStatus();
+  const modeAppId = appHas(activeApp, "routeMode") ? activeApp : null;
+  // 换了应用、新面板还没报上来时为 undefined：表单按应用实际生效的模式
+  const currentModeView =
+    providerModeView?.app === activeApp ? providerModeView.view : undefined;
+  const openAddProvider = (modeView: AppMode | undefined) => {
+    setFormModeView(modeView);
+    setIsAddOpen(true);
+  };
+  const currentAppUsesProxy = modeAppId !== null;
+  const isCurrentAppTakeoverActive = modeAppId
+    ? takeoverStatus?.[modeAppId] || false
+    : false;
+
+  const { data, isLoading, refetch } = useProvidersQuery(activeApp, {
+    isProxyRunning: currentAppUsesProxy && isProxyRunning,
+  });
+  const { data: piCurrentState } = usePiCurrentState(activeApp === "pi");
+  const providers = useMemo(() => data?.providers ?? {}, [data]);
+  const currentProviderId = data?.currentProviderId ?? "";
+  const isOpenClawView = activeApp === "openclaw" && isAppPage(currentView);
+  const { data: openclawHealthWarnings = [] } =
+    useOpenClawHealth(isOpenClawView);
+  const {
+    addProvider,
+    updateProvider,
+    switchProvider,
+    deleteProvider,
+    saveUsageScript,
+    setAsDefaultModel,
+  } = useProviderActions(
+    activeApp,
+    isProxyRunning && isCurrentAppTakeoverActive,
+  );
+  const handleEnablePiProvider = async (
+    provider: Provider,
+    app: AppIdWith<"piFamily">,
+  ) => {
+    try {
+      await providersApi.switch(provider.id, app);
+      await invalidatePiProviderCaches(queryClient, app);
+      await providersApi.updateTrayMenu().catch((error) => {
+        console.error(
+          "Failed to update tray menu after enabling Pi provider",
+          error,
+        );
+      });
+      toast.success(
+        t(`${app}.provider.enabled`, {
+          defaultValue: "已在 Pi 中启用",
+        }),
+        { closeButton: true },
+      );
+    } catch (error) {
+      const detail = extractErrorMessage(error);
+      toast.error(
+        t(`${app}.provider.enableFailed`, {
+          defaultValue: "无法在 Pi 中启用此供应商",
+        }),
+        {
+          description:
+            translatePiProviderMutationError(detail, t) || detail || undefined,
+          closeButton: true,
+        },
+      );
+    }
+  };
+
+  // Kimi「添加」只写进 config.toml、不改默认模型；「切换」走 switchProvider。
+  // Copilot CLI 的自带模型卡同理：「添加」只写进 providers.json，默认模型在 copilot 里用 /model 选
+  const handleAddNativeProvider = async (
+    provider: Provider,
+    app: "kimi" | "copilot",
+  ) => {
+    try {
+      await providersApi.addToLiveConfig(provider.id, app);
+    } catch (error) {
+      toast.error(
+        t("notifications.addFailed", {
+          error: extractErrorMessage(error) || t("common.unknown"),
+        }),
+        { closeButton: true },
+      );
+      return;
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ["providers", app] });
+    }
+    toast.success(
+      t("notifications.addToConfigSuccess", { defaultValue: "已添加到配置" }),
+      { closeButton: true },
+    );
+  };
+
+  const disableOmoMutation = useDisableCurrentOmo();
+  const handleDisableOmo = () => {
+    disableOmoMutation.mutate(undefined, {
+      onSuccess: () => {
+        toast.success(t("omo.disabled", { defaultValue: "OMO 已停用" }));
+      },
+      onError: (error: Error) => {
+        toast.error(
+          t("omo.disableFailed", {
+            defaultValue: "停用 OMO 失败: {{error}}",
+            error: extractErrorMessage(error),
+          }),
+        );
+      },
+    });
+  };
+
+  const disableOmoSlimMutation = useDisableCurrentOmoSlim();
+  const handleDisableOmoSlim = () => {
+    disableOmoSlimMutation.mutate(undefined, {
+      onSuccess: () => {
+        toast.success(t("omo.disabled", { defaultValue: "OMO 已停用" }));
+      },
+      onError: (error: Error) => {
+        toast.error(
+          t("omo.disableFailed", {
+            defaultValue: "停用 OMO 失败: {{error}}",
+            error: extractErrorMessage(error),
+          }),
+        );
+      },
+    });
+  };
+
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let active = true;
+
+    const setupListener = async () => {
+      try {
+        const off = await providersApi.onSwitched(
+          async (event: ProviderSwitchEvent) => {
+            // 按前缀失效：故障转移只改路由指针，「路由中」标记读的是
+            // ["providers", app, "mode"]，只 refetch 列表会让它停在旧那家
+            await queryClient.invalidateQueries({
+              queryKey: ["providers", event.appType],
+            });
+            if (event.appType === "pi") {
+              await invalidatePiProviderCaches(queryClient);
+            }
+            if (event.appType === "claude") {
+              // 托盘切卡、应用项目同样可能把默认登录收成新账号
+              await queryClient.invalidateQueries({
+                queryKey: ["managed-auth-status", "claude_official"],
+              });
+            }
+            if (event.appType === "grokbuild") {
+              // 托盘切卡同样可能把 Grok CLI 原登录收成新账号、换成绑定的号
+              await invalidateGrokCliLoginCaches(queryClient);
+            }
+            // 切换会顺带刷新托管 ChatGPT 账号的令牌（托盘切换也一样）：
+            // 重查停在失败上的账号额度，免得主界面一直显示旧的「登录过期」
+            await queryClient.invalidateQueries({
+              predicate: (query) =>
+                query.queryKey[0] === "codex_oauth" &&
+                query.queryKey[1] === "quota" &&
+                (query.state.status === "error" ||
+                  (query.state.data as SubscriptionQuota | undefined)
+                    ?.success === false),
+            });
+          },
+        );
+        if (!active) {
+          off();
+          return;
+        }
+        unsubscribe = off;
+      } catch (error) {
+        console.error("[App] Failed to subscribe provider switch event", error);
+      }
+    };
+
+    void setupListener();
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [queryClient]);
+
+  useTauriEvent("universal-provider-synced", async () => {
+    await queryClient.invalidateQueries({ queryKey: ["providers"] });
+    try {
+      await providersApi.updateTrayMenu();
+    } catch (error) {
+      console.error("[App] Failed to update tray menu", error);
+    }
+  });
+
+  // 开启统一会话历史后的后台迁入跑完了：提示用户现在可以重启 Codex
+  useTauriEvent<CodexUnifyMigrationFinished>(
+    CODEX_UNIFY_MIGRATION_FINISHED_EVENT,
+    (payload) => showCodexUnifyMigrationFinished(payload, t),
+  );
+
+  // 应用项目后刷新相关缓存（providers 由既有 provider-switched 监听承接；
+  // proxy 状态由后端直接改 DB，不走 mutation，必须显式刷新）
+  useTauriEvent("profile-applied", async () => {
+    await queryClient.invalidateQueries({ queryKey: ["profiles"] });
+    await queryClient.invalidateQueries({ queryKey: ["mcp", "all"] });
+    await queryClient.invalidateQueries({ queryKey: ["skills"] });
+    await queryClient.invalidateQueries({
+      queryKey: proxyKeys.takeoverStatus,
+    });
+    await queryClient.invalidateQueries({ queryKey: proxyKeys.status });
+    await queryClient.invalidateQueries({
+      queryKey: ["providers", "claude-desktop"],
+    });
+  });
+
+  useTauriEvent<SyncStatusUpdatedPayload | null | undefined>(
+    "webdav-sync-status-updated",
+    async (payload) => {
+      const statusPayload = payload ?? {};
+      await queryClient.invalidateQueries({ queryKey: ["settings"] });
+      if (statusPayload.source !== "auto" || statusPayload.status !== "error") {
+        return;
+      }
+      toast.error(
+        t("settings.webdavSync.autoSyncFailedToast", {
+          error: statusPayload.error || t("common.unknown"),
+        }),
+      );
+    },
+  );
+
+  useTauriEvent<SyncStatusUpdatedPayload | null | undefined>(
+    "s3-sync-status-updated",
+    async (payload) => {
+      const statusPayload = payload ?? {};
+      await queryClient.invalidateQueries({ queryKey: ["settings"] });
+      if (statusPayload.source !== "auto" || statusPayload.status !== "error") {
+        return;
+      }
+      toast.error(
+        t("settings.s3Sync.autoSyncFailedToast", {
+          error: statusPayload.error || t("common.unknown"),
+        }),
+      );
+    },
+  );
+
+  useTauriEvent<{ appType: string; providerName: string }>(
+    "proxy-official-warning",
+    (payload) => {
+      toast.warning(
+        t("notifications.proxyOfficialWarning", {
+          name: payload.providerName,
+          defaultValue: `当前供应商 ${payload.providerName} 是官方供应商，建议切换到第三方供应商后再使用代理接管`,
+        }),
+        { duration: 8000 },
+      );
+    },
+  );
+
+  // Codex / Grok Build 跟随系统代理发请求：发往本地路由的请求被系统代理接走时客户端只看到
+  // 空正文 502，CC Switch 这边没有日志（#9221），进入路由时后端自检一次，没回来就提示。
+  useTauriEvent<{ appType: AppId; origin: string }>(
+    "proxy-loopback-hijacked",
+    (payload) => {
+      const app = APP_DISPLAY_NAME[payload.appType] ?? payload.appType;
+      toast.warning(
+        t("notifications.proxyLoopbackHijacked", {
+          app,
+          origin: payload.origin,
+        }),
+        { duration: 15000 },
+      );
+    },
+  );
+
+  useEffect(() => {
+    // settingsData 未加载时跳过，避免用 fallback false 覆盖 Rust 侧已设好的装饰状态
+    if (!settingsData) return;
+
+    const syncWindowDecorations = async () => {
+      try {
+        await getCurrentWindow().setDecorations(!useAppWindowControls);
+      } catch (error) {
+        console.error("[App] Failed to update window decorations", error);
+      }
+    };
+
+    void syncWindowDecorations();
+  }, [useAppWindowControls, settingsData]);
+
+  useEffect(() => {
+    if (!isLinux() || !useAppWindowControls) return;
+
+    const win = getCurrentWindow();
+    let active = true;
+    let revision = 0;
+    let canResize = false;
+    let nativeScale = 1;
+    const unlisteners: (() => void)[] = [];
+    let cursor:
+      | {
+          target: HTMLElement | SVGElement;
+          value: string;
+          priority: string;
+          applied: string;
+        }
+      | undefined;
+    const restoreCursor = () => {
+      if (
+        cursor &&
+        cursor.target.style.cursor === cursor.applied &&
+        cursor.target.style.getPropertyPriority("cursor") === "important"
+      ) {
+        cursor.target.style.setProperty(
+          "cursor",
+          cursor.value,
+          cursor.priority,
+        );
+      }
+      cursor = undefined;
+    };
+    const refresh = async () => {
+      const current = ++revision;
+      canResize = false;
+      restoreCursor();
+      try {
+        const [maximized, fullscreen, resizable, scale] = await Promise.all([
+          win.isMaximized(),
+          win.isFullscreen(),
+          win.isResizable(),
+          win.scaleFactor(),
+        ]);
+        if (active && current === revision) {
+          canResize = resizable && !maximized && !fullscreen;
+          nativeScale = scale;
+        }
+      } catch (error) {
+        console.error("[App] Failed to read window resize state", error);
+      }
+    };
+    const edgeCursor = ({ clientX: x, clientY: y }: MouseEvent) => {
+      if (
+        !canResize ||
+        x < 0 ||
+        y < 0 ||
+        x >= window.innerWidth ||
+        y >= window.innerHeight
+      ) {
+        return "";
+      }
+      // 与 tauri-runtime-wry 的 GTK 边缘宽度（5 × scale，GDK 坐标）对齐，
+      // 再从 GDK 坐标转换为 CSS 像素，兼容显示缩放和 WebView 缩放。
+      const inset = (5 * nativeScale * nativeScale) / window.devicePixelRatio;
+      const horizontal =
+        x < inset ? -1 : x >= window.innerWidth - inset ? 1 : 0;
+      const vertical = y < inset ? -1 : y >= window.innerHeight - inset ? 1 : 0;
+      if (horizontal && vertical) {
+        return horizontal === vertical ? "nwse-resize" : "nesw-resize";
+      }
+      return horizontal ? "ew-resize" : vertical ? "ns-resize" : "";
+    };
+    const onMouseMove = (event: MouseEvent) => {
+      const value = edgeCursor(event);
+      const target = event.target;
+      if (
+        !value ||
+        !(target instanceof HTMLElement || target instanceof SVGElement)
+      ) {
+        restoreCursor();
+        return;
+      }
+      if (cursor?.target !== target) {
+        restoreCursor();
+        cursor = {
+          target,
+          value: target.style.cursor,
+          priority: target.style.getPropertyPriority("cursor"),
+          applied: "",
+        };
+      }
+      if (cursor.applied !== value) {
+        cursor.applied = value;
+        target.style.setProperty("cursor", value, "important");
+      }
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const drag = event.target.getAttribute("data-tauri-drag-region");
+      if (
+        event.button === 0 &&
+        drag !== null &&
+        drag !== "false" &&
+        edgeCursor(event)
+      ) {
+        // 保留 GTK 原生缩放，阻止 Tauri 的 document 冒泡监听再发起窗口移动。
+        event.stopPropagation();
+      }
+    };
+
+    document.addEventListener("mousemove", onMouseMove, true);
+    document.addEventListener("mousedown", onMouseDown, true);
+    document.documentElement.addEventListener("mouseleave", restoreCursor);
+    window.addEventListener("blur", restoreCursor);
+    for (const listener of [
+      win.onResized(refresh),
+      win.onScaleChanged(refresh),
+    ]) {
+      void listener
+        .then((unlisten) => {
+          if (active) unlisteners.push(unlisten);
+          else unlisten();
+        })
+        .catch((error) =>
+          console.error("[App] Failed to listen for window resize", error),
+        );
+    }
+    void refresh();
+    return () => {
+      active = false;
+      unlisteners.forEach((unlisten) => unlisten());
+      document.removeEventListener("mousemove", onMouseMove, true);
+      document.removeEventListener("mousedown", onMouseDown, true);
+      document.documentElement.removeEventListener("mouseleave", restoreCursor);
+      window.removeEventListener("blur", restoreCursor);
+      restoreCursor();
+    };
+  }, [useAppWindowControls]);
+
+  useEffect(() => {
+    const checkEnvOnStartup = async () => {
+      try {
+        const allConflicts = await checkAllEnvConflicts();
+        const flatConflicts = Object.values(allConflicts).flat();
+
+        if (flatConflicts.length > 0) {
+          setEnvConflicts(flatConflicts);
+          const dismissed = sessionStorage.getItem("env_banner_dismissed");
+          if (!dismissed) {
+            setShowEnvBanner(true);
+          }
+        }
+      } catch (error) {
+        console.error(
+          "[App] Failed to check environment conflicts on startup:",
+          error,
+        );
+      }
+    };
+
+    checkEnvOnStartup();
+  }, []);
+
+  useEffect(() => {
+    const checkMigration = async () => {
+      try {
+        const migrated = await invoke<boolean>("get_migration_result");
+        if (migrated) {
+          toast.success(
+            t("migration.success", { defaultValue: "配置迁移成功" }),
+            { closeButton: true },
+          );
+        }
+      } catch (error) {
+        console.error("[App] Failed to check migration result:", error);
+      }
+    };
+
+    checkMigration();
+  }, [t]);
+
+  useEffect(() => {
+    const checkSkillsMigration = async () => {
+      try {
+        const result = await invoke<{ count: number; error?: string } | null>(
+          "get_skills_migration_result",
+        );
+        if (result?.error) {
+          toast.error(t("migration.skillsFailed"), {
+            description: t("migration.skillsFailedDescription"),
+            closeButton: true,
+          });
+          console.error("[App] Skills SSOT migration failed:", result.error);
+          return;
+        }
+        if (result && result.count > 0) {
+          toast.success(t("migration.skillsSuccess", { count: result.count }), {
+            closeButton: true,
+          });
+          await queryClient.invalidateQueries({ queryKey: ["skills"] });
+        }
+      } catch (error) {
+        console.error("[App] Failed to check skills migration result:", error);
+      }
+    };
+
+    checkSkillsMigration();
+  }, [t, queryClient]);
+
+  useEffect(() => {
+    const checkEnvOnSwitch = async () => {
+      try {
+        if (
+          activeApp === "mcode" ||
+          activeApp === "dsh" ||
+          activeApp === "kimi" ||
+          activeApp === "agy" ||
+          activeApp === "copilot" ||
+          activeApp === "workbuddy" ||
+          activeApp === "codebuddy"
+        )
+          return;
+        const conflicts = await checkEnvConflicts(activeApp);
+
+        if (conflicts.length > 0) {
+          setEnvConflicts((prev) => {
+            const existingKeys = new Set(
+              prev.map((c) => `${c.varName}:${c.sourcePath}`),
+            );
+            const newConflicts = conflicts.filter(
+              (c) => !existingKeys.has(`${c.varName}:${c.sourcePath}`),
+            );
+            return [...prev, ...newConflicts];
+          });
+          const dismissed = sessionStorage.getItem("env_banner_dismissed");
+          if (!dismissed) {
+            setShowEnvBanner(true);
+          }
+        }
+      } catch (error) {
+        console.error(
+          "[App] Failed to check environment conflicts on app switch:",
+          error,
+        );
+      }
+    };
+
+    checkEnvOnSwitch();
+  }, [activeApp]);
+
+  const currentViewRef = useRef(currentView);
+  const managementBusy =
+    mcpManagementBusy || skillsNavigationBusy || promptNavigationBusy;
+  const managementBusyRef = useRef(false);
+  managementBusyRef.current = managementBusy;
+
+  useEffect(() => {
+    currentViewRef.current = currentView;
+  }, [currentView]);
+
+  // ─── 导航 ───────────────────────────────────────────────────────────────
+  // MCP / Skills / 提示词在进行中的操作会锁住导航（卸载面板会丢掉进行中的状态）
+
+  // 添加 / 编辑 / 用量脚本面板只盖住内容区，侧栏还能点。离开当前页就把它们关掉：
+  // 面板的 appId 跟着 activeApp 走，开着切应用会把 A 应用的供应商保存进 B 应用
+  const closeProviderPanels = () => {
+    setIsAddOpen(false);
+    editProviderStore.close();
+    setUsageProvider(null);
+  };
+
+  // 整页编辑器里有未保存的修改：先确认，确认放弃后再执行这次导航
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const confirmLeave = (proceed: () => void) => {
+    if (!hasUnsavedChanges()) return false;
+    setPendingLeave(() => proceed);
+    return true;
+  };
+
+  const openSettings = (
+    section: SettingsSection = "general",
+    appConfigTarget?: AppId,
+  ) => {
+    if (managementBusyRef.current) return;
+    if (confirmLeave(() => openSettings(section, appConfigTarget))) return;
+    closeProviderPanels();
+    if (currentViewRef.current !== "settings") {
+      settingsReturnViewRef.current = currentViewRef.current;
+    }
+    setSettingsSection(section);
+    setAppConfigScrollTarget(appConfigTarget);
+    setCurrentView("settings");
+  };
+
+  const exitSettings = () => {
+    setCurrentView(settingsReturnViewRef.current);
+  };
+
+  const selectApp = (app: AppId) => {
+    if (managementBusyRef.current) return;
+    if (confirmLeave(() => selectApp(app))) return;
+    closeProviderPanels();
+    setActiveApp(app);
+    localStorage.setItem(APP_STORAGE_KEY, app);
+    setCurrentView("providers");
+  };
+
+  const openPage = (page: GlobalPage | "settings") => {
+    if (page === "settings") {
+      openSettings("general");
+      return;
+    }
+    if (managementBusyRef.current) return;
+    // 再点当前页不会离开：不弹确认，也不能清掉编辑页的未保存登记
+    if (currentViewRef.current === page) return;
+    if (confirmLeave(() => openPage(page))) return;
+    closeProviderPanels();
+    if (page === "prompts" && currentViewRef.current !== "prompts") {
+      // 提示词页默认选中侧栏里最后选的那个应用
+      setPromptsApp(
+        appHas(sharedFeatureApp, "prompts") ? sharedFeatureApp : "claude",
+      );
+    }
+    setCurrentView(page);
+  };
+  useTrayAppPageSeen(currentView === "providers" ? activeApp : null);
+
+  useTrayNavigation((navigation) => {
+    const navigate = () => {
+      if (navigation.section) {
+        openSettings(navigation.section);
+        return;
+      }
+      if (!navigation.app) return;
+      selectApp(navigation.app);
+      // 托盘先换应用：新应用那格还没报上来，按它实际生效的模式
+      if (navigation.intent === "add") openAddProvider(undefined);
+      if (navigation.intent === "needsRoute" && navigation.providerId) {
+        setTrayNeedsRoute({
+          app: navigation.app,
+          providerId: navigation.providerId,
+          nonce: Date.now(),
+        });
+      }
+    };
+    if (managementBusyRef.current || !confirmLeave(navigate)) navigate();
+  });
+
+  // 侧栏、⌘K 进用量统计看全部应用；只有应用页 ⋯ 进来时带应用筛选
+  const openPageFromNav = (page: GlobalPage | "settings") => {
+    // 「设置」上的绿点说的是 CC Switch 有新版本，点进去直接到「关于」里的更新按钮
+    if (page === "settings" && hasUpdate) {
+      openSettings("about");
+      return;
+    }
+    if (page === "usage") setUsageAppFilter("all");
+    openPage(page);
+  };
+
+  const openSettingsRef = useRef(openSettings);
+  openSettingsRef.current = openSettings;
+  const [usageAppFilter, setUsageAppFilter] = useState<AppTypeFilter>("all");
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const mod = event.metaKey || event.ctrlKey;
+      if (mod && event.key === ",") {
+        event.preventDefault();
+        openSettingsRef.current("general");
+        return;
+      }
+      // 界面缩放：= / +（含小键盘）放大、- 缩小、0 复原，档位见 ZOOM_LEVELS
+      if (mod && !event.altKey) {
+        if (event.key === "=" || event.key === "+") {
+          event.preventDefault();
+          stepZoom(1);
+          return;
+        }
+        if (event.key === "-") {
+          event.preventDefault();
+          stepZoom(-1);
+          return;
+        }
+        if (event.key === "0") {
+          event.preventDefault();
+          setZoom(1);
+          return;
+        }
+      }
+
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.body.style.overflow === "hidden") return;
+      if (managementBusyRef.current) return;
+      if (isTextEditableTarget(event.target)) return;
+
+      const view = currentViewRef.current;
+      if (view === "skillsDiscovery") {
+        event.preventDefault();
+        setCurrentView("skills");
+      } else if (view === "settings") {
+        event.preventDefault();
+        setCurrentView(settingsReturnViewRef.current);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const [launchDashboardOpen, setLaunchDashboardOpen] = useState(false);
+  const openHermesWebUI = useOpenHermesWebUI(() =>
+    setLaunchDashboardOpen(true),
+  );
+
+  const handleOpenWebsite = async (url: string) => {
+    try {
+      await settingsApi.openExternal(url);
+    } catch (error) {
+      const detail =
+        extractErrorMessage(error) ||
+        t("notifications.openLinkFailed", {
+          defaultValue: "链接打开失败",
+        });
+      toast.error(detail);
+    }
+  };
+
+  const handleEditProvider = async ({
+    provider,
+    originalId,
+    editorSave,
+  }: {
+    provider: Provider;
+    originalId?: string;
+    editorSave?: ProviderEditorSave;
+  }) => {
+    await updateProvider(provider, originalId, editorSave);
+  };
+
+  // 累加式应用的「已添加」和「默认」都现读客户端文件，移除前后重读一遍
+  const refreshAdditiveLiveState = (app: AppId) =>
+    refreshAdditiveLiveStateFor(queryClient, app);
+
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
+    const { provider, action } = confirmAction;
+
+    if (action === "remove") {
+      // Remove from live config only (for additive mode apps like OpenCode/OpenClaw)
+      // Does NOT delete from database - provider remains in the list
+      try {
+        await providersApi.removeFromLiveConfig(provider.id, activeApp);
+      } catch (error) {
+        const detail = extractErrorMessage(error);
+        const description =
+          (appHas(activeApp, "piFamily")
+            ? translatePiProviderMutationError(detail, t)
+            : activeApp === "kimi"
+              ? translateKimiProviderMutationError(detail, t)
+              : "") || detail;
+        // 默认模型可能在客户端里改过、页面还是旧的：失败了也重读，让「默认」和移除按钮跟上
+        void refreshAdditiveLiveState(activeApp).catch(() => undefined);
+        toast.error(t("notifications.removeFromConfigFailed"), {
+          description: description || t("common.unknown"),
+          closeButton: true,
+        });
+        return;
+      }
+      await refreshAdditiveLiveState(activeApp);
+      toast.success(
+        appHas(activeApp, "piFamily")
+          ? t(`${activeApp}.provider.removed`, {
+              defaultValue: "已从 Pi 移除",
+            })
+          : t("notifications.removeFromConfigSuccess", {
+              defaultValue: "已从配置移除",
+            }),
+        { closeButton: true },
+      );
+    } else {
+      try {
+        await deleteProvider(provider.id);
+      } catch {
+        // useDeleteProviderMutation 的 onError 已经弹了错误 toast；确认框照样关掉
+      }
+    }
+    setConfirmAction(null);
+  };
+
+  const generateUniqueProviderCopyKey = (
+    originalKey: string,
+    existingKeys: string[],
+  ): string => {
+    const baseKey = `${originalKey}-copy`;
+
+    if (!existingKeys.includes(baseKey)) {
+      return baseKey;
+    }
+
+    let counter = 2;
+    while (existingKeys.includes(`${baseKey}-${counter}`)) {
+      counter++;
+    }
+    return `${baseKey}-${counter}`;
+  };
+
+  const handleDuplicateProvider = async (provider: Provider) => {
+    // CodeBuddy's provider key is the model id sent upstream and is locked in
+    // the editor, so a "-copy" key would be an unusable model. Cards hide the
+    // action; this guards any other caller.
+    if (activeApp === "codebuddy") return;
+    if (
+      activeApp === "opencode" &&
+      provider.category !== "omo" &&
+      provider.category !== "omo-slim"
+    ) {
+      // A copy gets a new ID, so it cannot inherit a built-in definition.
+      // Native V2 declarations name their package in `package`, not `npm`.
+      const isNative = isNativeOpencodeConfig(
+        JSON.stringify(provider.settingsConfig),
+        provider.meta?.opencodeConfigFormat,
+      );
+      if (
+        !hasOpencodeDefinition(
+          provider.settingsConfig,
+          isNative ? "package" : "npm",
+        )
+      ) {
+        toast.error(
+          t(
+            isNative
+              ? "opencode.duplicateRequiresNativeDefinition"
+              : "opencode.duplicateRequiresDefinition",
+          ),
+        );
+        return;
+      }
+    }
+
+    const newSortIndex =
+      provider.sortIndex !== undefined ? provider.sortIndex + 1 : undefined;
+
+    const duplicatedProvider: Omit<Provider, "id" | "createdAt"> & {
+      providerKey?: string;
+      addToLive?: boolean;
+    } = {
+      name: `${provider.name} copy`,
+      settingsConfig: deepClone(provider.settingsConfig),
+      websiteUrl: provider.websiteUrl,
+      category: provider.category,
+      sortIndex: newSortIndex, // 复制原 sortIndex + 1
+      meta: provider.meta ? deepClone(provider.meta) : undefined,
+      icon: provider.icon,
+      iconColor: provider.iconColor,
+    };
+
+    if (
+      activeApp === "opencode" ||
+      activeApp === "openclaw" ||
+      activeApp === "hermes" ||
+      activeApp === "zcode" ||
+      activeApp === "pi" ||
+      activeApp === "omp"
+    ) {
+      let liveProviderIds: string[] = [];
+      try {
+        liveProviderIds =
+          activeApp === "opencode"
+            ? await queryClient.ensureQueryData({
+                queryKey: ["opencodeLiveProviderIds"],
+                queryFn: () => providersApi.getOpenCodeLiveProviderIds(),
+              })
+            : activeApp === "openclaw"
+              ? await queryClient.ensureQueryData({
+                  queryKey: openclawKeys.liveProviderIds,
+                  queryFn: () => providersApi.getOpenClawLiveProviderIds(),
+                })
+              : activeApp === "hermes"
+                ? await queryClient.ensureQueryData({
+                    queryKey: hermesKeys.liveProviderIds,
+                    queryFn: () => providersApi.getHermesLiveProviderIds(),
+                  })
+                : activeApp === "zcode"
+                  ? await queryClient.ensureQueryData({
+                      queryKey: zcodeKeys.liveProviderIds,
+                      queryFn: () => providersApi.getZCodeLiveProviderIds(),
+                    })
+                  : (
+                      await queryClient.ensureQueryData({
+                        queryKey: [activeApp, "currentState"],
+                        queryFn: () =>
+                          piApi.getCurrentState(
+                            activeApp === "omp" ? "omp" : "pi",
+                          ),
+                      })
+                    ).enabledProviderIds;
+      } catch (error) {
+        console.error(
+          "[App] Failed to load live provider IDs for duplication",
+          error,
+        );
+        const errorMessage = extractErrorMessage(error);
+        toast.error(
+          t("provider.duplicateLiveIdsLoadFailed", {
+            defaultValue: "读取配置中的供应商标识失败，请先修复配置后再试",
+          }) + (errorMessage ? `: ${errorMessage}` : ""),
+        );
+        return;
+      }
+      const existingKeys = Array.from(
+        new Set([...Object.keys(providers), ...liveProviderIds]),
+      );
+      duplicatedProvider.providerKey = generateUniqueProviderCopyKey(
+        provider.id,
+        existingKeys,
+      );
+      duplicatedProvider.addToLive = false;
+    } else if (
+      activeApp === "mcode" ||
+      activeApp === "dsh" ||
+      activeApp === "kimi"
+    ) {
+      // The MCode list already includes its live custom nodes; the backend
+      // rejects a key that MCode itself owns.
+      duplicatedProvider.providerKey = generateUniqueProviderCopyKey(
+        provider.id,
+        Object.keys(providers),
+      );
+      if (activeApp === "kimi") {
+        const models = duplicatedProvider.settingsConfig.models ?? {};
+        duplicatedProvider.settingsConfig.models = Object.fromEntries(
+          Object.entries(models).map(([key, value]) => [
+            `${duplicatedProvider.providerKey}/${key.startsWith(`${provider.id}/`) ? key.slice(provider.id.length + 1) : key}`,
+            {
+              ...(value as Record<string, unknown>),
+              provider: duplicatedProvider.providerKey,
+            },
+          ]),
+        );
+        duplicatedProvider.addToLive = false;
+      }
+    } else if (activeApp === "workbuddy") {
+      // WorkBuddy model IDs are unique across models.json, so a copy that kept
+      // the same models would collide; keep it out of the file until edited.
+      duplicatedProvider.providerKey = generateUniqueProviderCopyKey(
+        provider.id,
+        Object.keys(providers),
+      );
+      duplicatedProvider.addToLive = false;
+    } else if (activeApp === "agy") {
+      // Copy the launch profile without switching the global agy login.
+      duplicatedProvider.addToLive = false;
+    } else if (activeApp === "copilot") {
+      // 自带模型卡的 id 就是 providers.json 里的供应商名，副本另起一个；官方卡仍用随机 id。
+      // 副本都先不写进 providers.json（官方卡本来就不写）
+      if (!isOfficialAccount(activeApp, provider)) {
+        // 后端要求供应商名不超过 64 个字符：给「-copy-N」留出位置再截断
+        const base =
+          normalizeCopilotProviderId(provider.id).slice(
+            0,
+            COPILOT_PROVIDER_ID_MAX - "-copy-999".length,
+          ) || "copilot";
+        duplicatedProvider.providerKey = generateUniqueProviderCopyKey(
+          base,
+          Object.keys(providers),
+        );
+      }
+      duplicatedProvider.addToLive = false;
+    }
+
+    if (provider.sortIndex !== undefined) {
+      const updates = Object.values(providers)
+        .filter(
+          (p) =>
+            p.sortIndex !== undefined &&
+            p.sortIndex >= newSortIndex! &&
+            p.id !== provider.id,
+        )
+        .map((p) => ({
+          id: p.id,
+          sortIndex: p.sortIndex! + 1,
+        }));
+
+      if (updates.length > 0) {
+        try {
+          await providersApi.updateSortOrder(updates, activeApp);
+        } catch (error) {
+          console.error("[App] Failed to update sort order", error);
+          toast.error(
+            t("provider.sortUpdateFailed", {
+              defaultValue: "排序更新失败",
+            }),
+          );
+          return; // 如果排序更新失败，不继续添加
+        }
+      }
+    }
+
+    await addProvider(duplicatedProvider);
+  };
+
+  const confirmActionMessage = useMemo(() => {
+    if (!confirmAction) return "";
+
+    const message =
+      confirmAction.action === "remove"
+        ? t("confirm.removeProviderMessage", {
+            name: confirmAction.provider.name,
+          })
+        : t("confirm.deleteProviderMessage", {
+            name: confirmAction.provider.name,
+          });
+    const isPiGlobalDefault =
+      activeApp === "pi" &&
+      piCurrentState?.defaultProviderId === confirmAction.provider.id;
+
+    return isPiGlobalDefault
+      ? `${message}\n\n${t("confirm.piDefaultProviderWarning")}`
+      : message;
+  }, [activeApp, confirmAction, piCurrentState?.defaultProviderId, t]);
+
+  const handleImportSuccess = async () => {
+    try {
+      await queryClient.invalidateQueries({
+        queryKey: ["providers"],
+        refetchType: "all",
+      });
+      await queryClient.refetchQueries({
+        queryKey: ["providers"],
+        type: "all",
+      });
+    } catch (error) {
+      console.error("[App] Failed to refresh providers after import", error);
+      await refetch();
+    }
+    try {
+      await providersApi.updateTrayMenu();
+    } catch (error) {
+      console.error("[App] Failed to refresh tray menu", error);
+    }
+  };
+
+  const handleHideActiveApp = async () => {
+    const visibleCount = Object.values(visibleApps).filter(Boolean).length;
+    if (visibleCount <= 1) return;
+    try {
+      const current = await settingsApi.get();
+      await settingsApi.save({
+        ...current,
+        visibleApps: { ...visibleApps, [activeApp]: false },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["settings"] });
+    } catch (error) {
+      toast.error(
+        t("settings.saveFailedGeneric", { defaultValue: "保存失败，请重试" }),
+        { description: extractErrorMessage(error) || undefined },
+      );
+    }
+  };
+
+  // ─── 应用页 ─────────────────────────────────────────────────────────────
+
+  // 应用页 ⋯ →「查看此应用的用量」：带上这个应用的筛选（Claude Desktop 的流量并在 Claude 里）
+  const usageAppOf = (app: AppId): AppTypeFilter | null => {
+    const type = sharedFeatureAppOf(app);
+    return (KNOWN_APP_TYPES as ReadonlyArray<string>).includes(type)
+      ? (type as AppTypeFilter)
+      : null;
+  };
+  const activeUsageApp = usageAppOf(activeApp);
+
+  const appMenu = (
+    <DropdownMenu>
+      <HoverTip content={t("common.more")}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="quiet"
+            size="icon-compact"
+            className="h-8 w-8"
+            aria-label={t("appPage.moreActions", {
+              name: APP_DISPLAY_NAME[activeApp],
+            })}
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+      </HoverTip>
+      <DropdownMenuContent align="end" className="min-w-[180px]">
+        <DropdownMenuItem onSelect={() => openPage("sessions")}>
+          {t("appPage.viewSessions")}
+        </DropdownMenuItem>
+        {activeUsageApp && (
+          <DropdownMenuItem
+            onSelect={() => {
+              setUsageAppFilter(activeUsageApp);
+              openPage("usage");
+            }}
+          >
+            {t("appPage.viewUsage")}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => openSettings("appConfig", activeApp)}>
+          {t("appPage.configDirectory")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => openPage("apps")}>
+          {t("appPage.installAndUpgrade")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={Object.values(visibleApps).filter(Boolean).length <= 1}
+          onSelect={() => void handleHideActiveApp()}
+        >
+          {t("appPage.hideFromSidebar")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  const appPageName =
+    currentView === "workspace"
+      ? t("appPage.workspace")
+      : currentView === "openclawConfig"
+        ? t("appPage.openclawConfig")
+        : currentView === "hermesMemory"
+          ? t("appPage.memory")
+          : undefined;
+
+  const renderAppPageHeader = () => (
+    <AppPageHeader
+      variant="app"
+      icon={<AppGlyph app={activeApp} size={20} badgeClassName="bg-app" />}
+      title={APP_DISPLAY_NAME[activeApp]}
+      truncateTitle={currentView === "providers" && Boolean(modeAppId)}
+      titleExtra={
+        currentView === "providers" && modeAppId ? (
+          <div
+            ref={setConnectionStatusSlot}
+            className="ms-2 flex min-w-0 max-w-[280px] items-center"
+          />
+        ) : undefined
+      }
+      subtitle={
+        activeApp === "openclaw" ||
+        activeApp === "hermes" ||
+        (currentView === "providers" && modeAppId)
+          ? undefined
+          : appPageName
+      }
+      actions={
+        <>
+          {currentView === "providers" &&
+            activeApp !== "mcode" &&
+            activeApp !== "dsh" &&
+            activeApp !== "kimi" &&
+            activeApp !== "workbuddy" &&
+            (settingsData?.showProfileSwitcher ?? false) && (
+              <ProfileSwitcher activeApp={activeApp} />
+            )}
+          {activeApp === "hermes" && (
+            <Button
+              variant="quiet"
+              size="regular"
+              onClick={() => void openHermesWebUI()}
+            >
+              {t("appPage.webUi")}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          {currentView === "providers" &&
+            (settingsData?.showProviderSearch ?? true) && (
+              <HoverTip
+                content={t("provider.searchButtonTip", {
+                  shortcut: isMac() ? "⌘F" : "Ctrl+F",
+                })}
+              >
+                <Button
+                  variant="quiet"
+                  size="icon-compact"
+                  className="h-8 w-8"
+                  aria-label={t("provider.searchAriaLabel")}
+                  aria-pressed={providerSearchOpen}
+                  onClick={() => setProviderSearchOpen((open) => !open)}
+                >
+                  <Search className="h-4 w-4" />
+                </Button>
+              </HoverTip>
+            )}
+          {currentView === "providers" && (
+            <Button
+              variant="solid"
+              size="regular"
+              onClick={() => openAddProvider(currentModeView)}
+            >
+              <Plus className="h-4 w-4" />
+              {t("provider.addProvider")}
+            </Button>
+          )}
+          {currentView === "hermesMemory" && (
+            <Suspense fallback={null}>
+              <HermesMemorySaveButton />
+            </Suspense>
+          )}
+          {appMenu}
+        </>
+      }
+    />
+  );
+
+  // OpenClaw / Hermes 没有模式 tab，那一行放它们自己的页面导航。
+  // 换整块内容的是页面导航，用下划线页签；分段控件只留给模式和页内筛选。
+  const renderAppSegments = () => {
+    if (activeApp === "openclaw") {
+      return (
+        <div className="shrink-0 px-6 pt-2">
+          <PageTabs
+            aria-label={APP_DISPLAY_NAME.openclaw}
+            idPrefix="openclaw-page"
+            value={currentView}
+            onValueChange={(view) => setCurrentView(view)}
+            items={[
+              { value: "providers", label: t("appPage.providers") },
+              { value: "workspace", label: t("appPage.workspace") },
+              { value: "openclawConfig", label: t("appPage.openclawConfig") },
+            ]}
+          />
+        </div>
+      );
+    }
+    if (activeApp === "hermes") {
+      return (
+        <div className="shrink-0 px-6 pt-2">
+          <PageTabs
+            aria-label={APP_DISPLAY_NAME.hermes}
+            idPrefix="hermes-page"
+            value={currentView}
+            onValueChange={(view) => setCurrentView(view)}
+            items={[
+              { value: "providers", label: t("appPage.providers") },
+              { value: "hermesMemory", label: t("appPage.memory") },
+            ]}
+          />
+        </div>
+      );
+    }
+    return null;
+  };
+
+  const listCallbacks = {
+    onEdit: (provider: Provider) =>
+      editProviderStore.open(provider, currentModeView),
+    onDelete: (provider: Provider) =>
+      setConfirmAction({ provider, action: "delete" }),
+    onDuplicate: handleDuplicateProvider,
+    onConfigureUsage: setUsageProvider,
+    onOpenWebsite: handleOpenWebsite,
+    onOpenTerminal:
+      activeApp === "claude" ||
+      activeApp === "codex" ||
+      activeApp === "agy" ||
+      activeApp === "grokbuild" ||
+      activeApp === "copilot"
+        ? setTerminalProvider
+        : undefined,
+    onCreate: () => openAddProvider(currentModeView),
+    searchOpen: providerSearchOpen,
+    onSearchOpenChange: setProviderSearchOpen,
+  };
+
+  const renderProviderList = () => {
+    if (modeAppId) {
+      const startupFailure = startupFailures.find(
+        (failure) => failure.appType === modeAppId,
+      );
+      return (
+        <SwitchModePanel
+          key={modeAppId}
+          app={modeAppId}
+          statusSlot={connectionStatusSlot}
+          providers={providers}
+          currentProviderId={currentProviderId}
+          isLoading={isLoading}
+          scrollRef={providerScrollContainerRef}
+          onSwitch={switchProvider}
+          onOpenRoutingSettings={() => openSettings("routing")}
+          needsRouteRequest={
+            trayNeedsRoute?.app === modeAppId ? trayNeedsRoute : undefined
+          }
+          onNeedsRouteHandled={() => setTrayNeedsRoute(null)}
+          onViewChange={handleProviderModeViewChange}
+          startupFailure={startupFailure}
+          onDismissStartupFailure={() =>
+            setStartupFailures((list) =>
+              list.filter((failure) => failure.appType !== modeAppId),
+            )
+          }
+          {...listCallbacks}
+        />
+      );
+    }
+
+    return (
+      <div
+        ref={providerScrollContainerRef}
+        id="main-content"
+        className="min-h-0 flex-1 overflow-y-auto scroll-stable overflow-x-hidden px-6 pb-12 pt-4"
+      >
+        <div className="space-y-4">
+          <ProviderList
+            {...listCallbacks}
+            providers={providers}
+            currentProviderId={currentProviderId}
+            appId={activeApp}
+            isLoading={isLoading}
+            onSwitch={(provider) =>
+              void (appHas(activeApp, "piFamily")
+                ? handleEnablePiProvider(provider, activeApp)
+                : activeApp === "kimi" || activeApp === "copilot"
+                  ? handleAddNativeProvider(provider, activeApp)
+                  : switchProvider(provider))
+            }
+            onRemoveFromConfig={
+              appHas(activeApp, "additive")
+                ? (provider) => setConfirmAction({ provider, action: "remove" })
+                : undefined
+            }
+            onDisableOmo={
+              activeApp === "opencode" ? handleDisableOmo : undefined
+            }
+            onDisableOmoSlim={
+              activeApp === "opencode" ? handleDisableOmoSlim : undefined
+            }
+            onSetAsDefault={
+              activeApp === "openclaw" || activeApp === "opencode"
+                ? (provider, modelId) =>
+                    void setAsDefaultModel(provider, modelId)
+                : activeApp === "hermes" || activeApp === "kimi"
+                  ? (provider) => void switchProvider(provider)
+                  : undefined
+            }
+          />
+        </div>
+      </div>
+    );
+  };
+
+  const renderAppPage = () => {
+    const body = (() => {
+      switch (currentView) {
+        case "workspace":
+          return <WorkspaceFilesPanel />;
+        case "openclawConfig":
+          return (
+            <>
+              {/* 二级页签：小一号、不画整行底线，挂在一级页签下面 */}
+              <div className="shrink-0 px-6 pt-1">
+                <PageTabs
+                  size="sm"
+                  aria-label={t("appPage.openclawConfig")}
+                  idPrefix="openclaw-config"
+                  controls="main-content"
+                  value={openclawConfigTab}
+                  onValueChange={setOpenclawConfigTab}
+                  items={[
+                    { value: "env", label: t("openclaw.env.title") },
+                    { value: "tools", label: t("openclaw.tools.title") },
+                    { value: "agents", label: t("openclaw.agents.title") },
+                  ]}
+                />
+              </div>
+              <div
+                id="main-content"
+                role="tabpanel"
+                aria-labelledby={`openclaw-config-${openclawConfigTab}`}
+                className="min-h-0 flex-1 overflow-y-auto scroll-stable"
+              >
+                {openclawConfigTab === "env" ? (
+                  <EnvPanel />
+                ) : openclawConfigTab === "tools" ? (
+                  <ToolsPanel />
+                ) : (
+                  <AgentsDefaultsPanel />
+                )}
+              </div>
+            </>
+          );
+        case "hermesMemory":
+          return (
+            <div
+              id="main-content"
+              className="min-h-0 flex-1 overflow-y-auto scroll-stable"
+            >
+              <HermesMemoryPanel onOpenWebUI={openHermesWebUI} />
+            </div>
+          );
+        default:
+          return renderProviderList();
+      }
+    })();
+
+    return (
+      <>
+        {renderAppPageHeader()}
+        {renderAppSegments()}
+        {isOpenClawView && openclawHealthWarnings.length > 0 && (
+          <OpenClawHealthBanner warnings={openclawHealthWarnings} />
+        )}
+        {body}
+      </>
+    );
+  };
+
+  // ─── 全局页 ─────────────────────────────────────────────────────────────
+
+  const renderGlobalPage = () => {
+    switch (currentView) {
+      case "home":
+        return <HomePage onOpenPage={openPage}/>;
+      case "management":
+        return <ManagementPage onSelectApp={selectApp} onOpenPage={openPage} onRouting={()=>openSettings("routing")}/>;
+      case "sources":
+      case "pricing":
+      case "analytics":
+        return <TokenVanePage page={currentView} onOpenPage={openPage}/>;
+      case "usage":
+        return (
+          <UsagePage
+            initialAppType={usageAppFilter}
+            onOpenRoutingSettings={() => openSettings("routing")}
+          />
+        );
+      case "auth":
+        return <AccountsPage/>;
+      case "mcp":
+        return (
+          <UnifiedMcpPanel onInteractionBlockedChange={setMcpManagementBusy} />
+        );
+      case "skills":
+      case "skillsDiscovery":
+        // 「已安装 / 发现」合成一页；旧的 skillsDiscovery 视图直接打开「发现」段
+        return (
+          <UnifiedSkillsPanel
+            initialView={
+              currentView === "skillsDiscovery" ? "discover" : "installed"
+            }
+            onNavigationBlockedChange={setSkillsNavigationBusy}
+          />
+        );
+      case "plugins":
+        return (
+          <PluginsPage
+            apps={APP_IDS_WITH.plugins.filter((app) => visibleApps[app])}
+            initialApp={appHas(activeApp, "plugins") ? activeApp : "claude"}
+          />
+        );
+      case "prompts":
+        return (
+          <div id="main-content" className="flex min-h-0 flex-1 flex-col">
+            <PromptPanel
+              appId={promptsApp}
+              apps={APP_IDS_WITH.prompts.filter(
+                (app) =>
+                  visibleApps[app] ||
+                  (app === "claude" && visibleApps["claude-desktop"]) ||
+                  app === promptsApp,
+              )}
+              onAppChange={setPromptsApp}
+              onNavigationBlockedChange={setPromptNavigationBusy}
+            />
+          </div>
+        );
+      case "sessions":
+        // 页头（含 ⋯ 菜单）由会话页自己画：菜单里的操作都在页面状态里
+        return (
+          <SessionManagerPage
+            key={sharedFeatureApp}
+            appId={sharedFeatureApp}
+            fromApp={activeApp}
+            onOpenTerminalSettings={() => openSettings("general")}
+          />
+        );
+      case "apps":
+        return <AppsPage />;
+      default:
+        return null;
+    }
+  };
+
+  const renderContent = () => {
+    if (currentView === "settings") {
+      return (
+        <SettingsPage
+          section={settingsSection}
+          appConfigScrollTarget={appConfigScrollTarget}
+          onImportSuccess={handleImportSuccess}
+          onOpenApps={() => setCurrentView("apps")}
+          onOpenApp={selectApp}
+        />
+      );
+    }
+    return isAppPage(currentView) ? renderAppPage() : renderGlobalPage();
+  };
+
+  return (
+    <WindowControlsContext.Provider
+      value={useAppWindowControls ? <WindowControls /> : null}
+    >
+      <div className="flex h-screen overflow-hidden bg-app text-fg-1 selection:bg-action/25">
+        <Sidebar
+          activeApp={activeApp}
+          view={currentView}
+          visibleApps={visibleApps}
+          settingsSection={settingsSection}
+          onSelectApp={selectApp}
+          onSelectPage={openPageFromNav}
+          onSelectSettingsSection={(section) => {
+            setAppConfigScrollTarget(undefined);
+            setSettingsSection(section);
+          }}
+          onExitSettings={exitSettings}
+          appsUpdateAvailable={
+            checkToolUpdatesOnStartup && toolUpdatesAvailable
+          }
+        />
+        <main
+          ref={mainScrollRef}
+          id="content-area"
+          className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden bg-app"
+        >
+          {showEnvBanner && envConflicts.length > 0 && (
+            <EnvWarningBanner
+              conflicts={envConflicts}
+              onDismiss={() => {
+                setShowEnvBanner(false);
+                sessionStorage.setItem("env_banner_dismissed", "true");
+              }}
+              onDeleted={async () => {
+                try {
+                  const allConflicts = await checkAllEnvConflicts();
+                  const flatConflicts = Object.values(allConflicts).flat();
+                  setEnvConflicts(flatConflicts);
+                  if (flatConflicts.length === 0) {
+                    setShowEnvBanner(false);
+                  }
+                } catch (error) {
+                  console.error(
+                    "[App] Failed to re-check conflicts after deletion:",
+                    error,
+                  );
+                }
+              }}
+            />
+          )}
+          <div
+            key={
+              currentView === "settings"
+                ? "settings"
+                : isAppPage(currentView)
+                  ? "app"
+                  : currentView
+            }
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <Suspense fallback={<PageLoading />}>{renderContent()}</Suspense>
+          </div>
+          <AutoUpdatePrompt />
+        </main>
+      </div>
+
+      <Suspense fallback={null}>
+        {(isAddOpen || hasOpenedAdd) && (
+          <AddProviderDialog
+            open={isAddOpen}
+            onOpenChange={setIsAddOpen}
+            appId={activeApp}
+            onSubmit={addProvider}
+            modeView={formModeView}
+          />
+        )}
+
+        <EditProviderHost
+          store={editProviderStore}
+          appId={activeApp}
+          onSubmit={handleEditProvider}
+          isProxyTakeover={isCurrentAppTakeoverActive}
+          currentProviderId={currentProviderId}
+        />
+
+        {effectiveUsageProvider && (
+          <UsageScriptModal
+            key={effectiveUsageProvider.id}
+            provider={effectiveUsageProvider}
+            appId={activeApp}
+            isOpen={Boolean(usageProvider)}
+            onClose={() => setUsageProvider(null)}
+            onSave={(script) => {
+              if (usageProvider) {
+                void saveUsageScript(usageProvider, script);
+              }
+            }}
+          />
+        )}
+      </Suspense>
+
+      <OpenTerminalDialog
+        provider={terminalProvider}
+        appId={activeApp}
+        onClose={() => setTerminalProvider(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmAction)}
+        title={
+          confirmAction?.action === "remove"
+            ? t("confirm.removeProvider")
+            : t("confirm.deleteProvider")
+        }
+        message={confirmActionMessage}
+        // 「移除」只是从应用配置里拿掉、CC Switch 里还留着，可以再加回去，不用红色
+        variant={confirmAction?.action === "remove" ? "info" : "destructive"}
+        onConfirm={() => void handleConfirmAction()}
+        onCancel={() => setConfirmAction(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={pendingLeave !== null}
+        title={t("common.unsavedLeaveTitle")}
+        message={t("common.unsavedLeaveMessage")}
+        confirmText={t("common.unsavedLeaveConfirm")}
+        cancelText={t("common.unsavedLeaveCancel")}
+        zIndex="top"
+        onConfirm={() => {
+          const proceed = pendingLeave;
+          setPendingLeave(null);
+          discardUnsavedChanges();
+          proceed?.();
+        }}
+        onCancel={() => setPendingLeave(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={launchDashboardOpen}
+        title={t("hermes.webui.launchConfirmTitle")}
+        message={t("hermes.webui.launchConfirmMessage")}
+        confirmText={t("hermes.webui.launchConfirmAction")}
+        variant="info"
+        onConfirm={() => {
+          setLaunchDashboardOpen(false);
+          void (async () => {
+            try {
+              await hermesApi.launchDashboard();
+              toast.success(t("hermes.webui.launching"));
+            } catch (error) {
+              toast.error(t("hermes.webui.launchFailed"), {
+                description: extractErrorMessage(error) || undefined,
+              });
+            }
+          })();
+        }}
+        onCancel={() => setLaunchDashboardOpen(false)}
+      />
+
+      <DeepLinkImportDialog />
+      <FirstRunNoticeDialog />
+      <NewLayoutDialog />
+      <WhatsNewNotice />
+    </WindowControlsContext.Provider>
+  );
+}
+
+export default App;

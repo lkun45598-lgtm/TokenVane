@@ -1,0 +1,25 @@
+name: TokenVane source checks
+on:
+  pull_request:
+  push:
+    branches: [main, 'release/v8.0.0']
+    paths: ['src/**', 'tests/**', 'e2e/**', 'package.json', 'pnpm-lock.yaml', 'tsconfig*.json', '.github/workflows/tokenvane-checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.12.3
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm exec vitest run src/tokenvane/lib src/tokenvane/HomePage.test.tsx tests/components/AuthCenterPanel.test.tsx tests/components/AuthCenterGroups.test.tsx tests/components/CodexOAuthSection.test.tsx tests/hooks/useManagedAuth.test.tsx
+      - run: pnpm run build:renderer
