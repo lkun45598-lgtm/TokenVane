@@ -14,6 +14,22 @@ const total = async () =>
 const nav = async (label: string) => {
   await $(`button=${label}`).click();
 };
+const waitForTheme = async (theme: "dark" | "light") => {
+  await browser.waitUntil(
+    async () => {
+      try {
+        const classes = await $("html").getAttribute("class");
+        return (classes ?? "").split(/\s+/).includes(theme);
+      } catch (error) {
+        // WKWebView can discard an in-flight read while a reload replaces its document.
+        // Retry only this read; clicks and account/proxy writes are never repeated.
+        if (String(error).includes("Request timed out")) return false;
+        throw error;
+      }
+    },
+    { timeout: 90_000, timeoutMsg: `The reloaded application did not restore ${theme} theme` },
+  );
+};
 const ensureFilters = async () => {
   if (!(await $('button[aria-label="客户端筛选"]').isDisplayed()))
     await $('[data-testid="workspace-filter-toggle"]').click();
@@ -52,6 +68,16 @@ describe("TokenVane integrated desktop application", () => {
     await browser.refresh();
     await $('[data-testid="tokenvane-workspace"]').waitForDisplayed();
   });
+  afterEach(async function () {
+    if (this.currentTest?.state !== "failed") return;
+    try {
+      await browser.keys("Escape");
+      const back = await $("button=返回");
+      if (await back.isExisting()) await back.click();
+    } catch (error) {
+      console.warn("Could not restore navigation after the failed test:", String(error));
+    }
+  });
   it("combines local and retained remote records without changing their counting rules", async () => {
     await browser.waitUntil(async () => (await total()) === 1133, {
       timeout: 90_000,
@@ -78,17 +104,9 @@ describe("TokenVane integrated desktop application", () => {
     await nav("设置");
     await $("button=深色").waitForDisplayed();
     await $("button=深色").click();
-    await browser.waitUntil(() =>
-      browser.execute(() =>
-        document.documentElement.classList.contains("dark"),
-      ),
-    );
+    await waitForTheme("dark");
     await browser.refresh();
-    await browser.waitUntil(() =>
-      browser.execute(() =>
-        document.documentElement.classList.contains("dark"),
-      ),
-    );
+    await waitForTheme("dark");
     await nav("返回");
     await nav("用量分析");
     await browser.waitUntil(async () => (await total()) === 1133);
@@ -119,11 +137,7 @@ describe("TokenVane integrated desktop application", () => {
     }
     await nav("设置");
     await $("button=浅色").click();
-    await browser.waitUntil(() =>
-      browser.execute(() =>
-        document.documentElement.classList.contains("light"),
-      ),
-    );
+    await waitForTheme("light");
     await browser.saveScreenshot(
       resolve("artifacts/tokenvane-settings-light.png"),
     );
