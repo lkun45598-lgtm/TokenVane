@@ -37,20 +37,24 @@ request and session-log analysis. These two totals are not added together.
 Upstream self-update is disabled: upstream installers do not include this fork's
 analytics. CC Switch's MIT license and TokenVane's notices are distributed together.
 
-## Windows verification, 2026-12-02
+## 8.0.0 release verification, 2026-12-03
 
-- Complete application and E2E TypeScript checks passed.
-- Focused unit checks passed: 26 usage tests, 64 management UI tests and one
-  migration test against the actual Rust migration module.
-- Four native Tauri regression scenarios passed: local/remote usage, persisted
-  themes and readable menus, supplier switching with an actual proxy request
-  and restoration, and MCP/Skill writes into isolated client directories.
-- The management regression uses temporary client homes and a local HTTP mock.
-  It does not establish compatibility with every third-party provider gateway.
-- Release smoke and package checks are recorded in the local
-  `artifacts/release-smoke.json` and `artifacts/final-release-verification.json`.
-  The smoke reads actual usage logs with isolated application configuration,
-  checks original usage metadata hashes and removes development tools from PATH.
+- Node.js 22, pnpm 10.12.3 and Rust 1.95 are used by the release workflows.
+- Complete application and E2E TypeScript checks and 120 focused frontend tests pass.
+- The final Windows EXE passes native account import/switch/restart tests,
+  workbench navigation and scope checks, light/dark themes, all 18 client logos,
+  shortcut icons and keyboard navigation. ZIP CRC, PE architecture and SHA-256
+  are checked against the exact executable used by those tests.
+- Each Mac architecture passes 16 scoped native tests and five embedded Tauri
+  UI scenarios: usage/filtering, persisted themes, real local proxy forwarding
+  and restoration, MCP/Skill writes, and native Codex login switching.
+- Final Mac distribution checks verify bundle identity, CPU architecture,
+  license resources, ad-hoc signature, DMG integrity and application startup
+  using isolated application storage. These packages are not notarized.
+- Native fixtures use synthetic accounts and local mock services. They do not
+  establish online authentication compatibility with every real provider.
+- macOS build and verification evidence:
+  https://github.com/lkun45598-lgtm/TokenVane/actions/runs/47052868077
 
 Original saved Codex accounts are merged once at startup. Existing managed credentials are preserved, with identity deduplication by workspace and JWT subject. The accounts page exposes native login switching separately from proxy defaults. Current local file-based sign-ins are preserved before replacement; unsupported backends stop the switch.
 
