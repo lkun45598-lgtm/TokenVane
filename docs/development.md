@@ -1,0 +1,91 @@
+# 开发与构建
+
+## 环境
+
+发布流程使用 Node.js 22、pnpm 10.12.3 和 Rust 1.95；具体依赖由 `package.json`、`pnpm-lock.yaml` 和 `src-tauri/Cargo.lock` 固定。
+
+需要平台对应的 Tauri 2 原生依赖。Windows 构建需要 C/C++ 工具链和 WebView2；macOS 需要 Xcode Command Line Tools。当前官方安装包只提供 Windows x64、Mac arm64 和 Mac x64。
+
+## 常用命令
+
+在仓库根目录执行：
+
+```bash
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm dev
+```
+
+生产构建：
+
+```bash
+pnpm run build:renderer
+pnpm tauri build --no-bundle
+```
+
+完整类型检查包括应用与 E2E，不能仅以渲染页面构建成功代替。前端检查清单以 [源码检查流程](../.github/workflows/tokenvane-checks.yml) 为准。
+
+## 代码位置
+
+| 路径 | 用途 |
+| --- | --- |
+| `src/tokenvane/` | 用量首页、分析、每日活动及数据来源界面 |
+| `src-tauri/src/tokenvane/` | 日志读取、统计元数据迁移、SSH 采集与原生账号切换 |
+| `src/components/`、`src-tauri/src/services/` | 客户端管理、账号、MCP、Skills 等能力 |
+| `src-tauri/src/proxy/` | 本地代理、路由与请求处理 |
+| `tests/`、`e2e/` | 前端检查和隔离原生回归 |
+| `scripts/` | 构建、打包及分发包验证 |
+
+应用配置位于用户目录 `~/.tokenvane`，用量元数据位于其 `usage` 子目录。界面默认先展示用量与额度；客户端管理是按需使用的辅助入口。跨设备用量与代理请求诊断不合并总量。
+
+## 原生回归
+
+回归必须使用临时客户端目录、合成账号和本地模拟服务。禁止用测试去切换真实账号或改写个人客户端配置。
+
+可选的 Tauri mock 测试需要先下载依赖，再执行缓存适配脚本：
+
+```bash
+cargo fetch --manifest-path src-tauri/Cargo.toml --locked
+python3 scripts/prepare-native-tests.py
+cargo test --manifest-path src-tauri/Cargo.toml --locked --lib tokenvane -- --test-threads=1
+```
+
+该脚本仅补充本机 Cargo 缓存中 Tauri 2.10.3 测试构造器缺少的默认字段，不改生产运行代码。
+
+E2E 需要先生成 `dist-e2e`，使用 `e2e,tauri/custom-protocol` 特性构建原生程序，并将 `TAURI_CONFIG` 的 `build.frontendDist` 设为 `../dist-e2e`。`TOKENVANE_E2E_BINARY` 指向该测试程序，之后执行：
+
+```bash
+pnpm exec wdio run e2e/wdio.conf.ts
+```
+
+完整命令、隔离钥匙串与环境设置见 [Mac 构建流程](../.github/workflows/tokenvane-macos.yml)。生产打包前应清除 E2E 的 `TAURI_CONFIG` 环境变量。
+
+## macOS 分发包
+
+在对应架构的 Mac 上运行：
+
+```bash
+unset TAURI_CONFIG
+bash scripts/package-tokenvane-macos.sh
+```
+
+脚本生成 DMG、ZIP 与 SHA-256，检查版本、bundle identifier、CPU 架构、许可资源和签名，并启动最终 `.app` 验证隔离存储。默认使用 ad-hoc 签名，未经过 Apple 公证。
+
+Windows 已验证的 GNU 发布构建使用 `CARGO_PROFILE_RELEASE_LTO=false` 和 `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=256`，保留 `opt-level=s` 与符号裁剪。
+
+## 8.0.0 验证记录
+
+- 完整应用和 E2E 类型检查、120 项相关前端测试通过。
+- Windows 最终 EXE 验证账号合并、实际文件切换、重启、导航、筛选、主题、18 个品牌 Logo 和快捷入口；ZIP 完整性与哈希对应到该 EXE。
+- Mac 两种架构各通过 16 项相关原生测试和 5 项 UI 回归，覆盖用量筛选、主题持久化、真实本地代理转发与恢复、MCP / Skills 写入及 Codex 登录切换。
+- 最终 Mac 包通过签名、DMG 完整性和 `.app` 启动检查。
+
+[Mac 验证运行](https://github.com/lkun45598-lgtm/TokenVane/actions/runs/47052868077) · [8.0.0 Release](https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v8.0.0)
+
+这些检查使用合成账号，不代表逐一验证所有真实供应商的在线授权。
+
+## 上游资料
+
+客户端管理基于 CC Switch 4.0.46，原始版本为 `5637b12ec3161be8c61927b29ecec1a44f76cd2d`。底层设计与专门路由操作可在 [对应版本的上游文档](https://github.com/farion1231/cc-switch/tree/5637b12ec3161be8c61927b29ecec1a44f76cd2d/docs) 查阅，其产品界面可能与 TokenVane 不同。
+
+版权与许可见 [LICENSE](../LICENSE) 和 [第三方署名](../THIRD_PARTY_NOTICES.md)。

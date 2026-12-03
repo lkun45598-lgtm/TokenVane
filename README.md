@@ -6,7 +6,7 @@ TokenVane 是面向 AI 编程工具的中文桌面工作台。它把本机日志
 
 8.0 基于 CC Switch 重建客户端管理底座，加入供应商切换、本地代理、MCP、Skills 等功能。默认首页仍围绕用量、费用和额度，查看统计无需先配置代理或供应商。
 
-[下载 8.0.0](https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v8.0.0) · [快速开始](#快速开始) · [账号切换](#codex-登录账号一键切换) · [反馈问题](https://github.com/lkun45598-lgtm/TokenVane/issues) · [构建说明](TOKENVANE_BUILD.md)
+[下载 8.0.0](https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v8.0.0) · [快速开始](#快速开始) · [账号切换](#codex-登录账号一键切换) · [反馈问题](https://github.com/lkun45598-lgtm/TokenVane/issues) · [构建说明](docs/development.md)
 
 ![每日活动：年度用量热力图与统计摘要](docs/tokenvane/daily-activity.png)
 
@@ -55,7 +55,6 @@ TokenVane 是面向 AI 编程工具的中文桌面工作台。它把本机日志
 | **数据来源** | 检查日志目录、SSH 连接、自定义日志和模型单价 |
 | **客户端管理** | 配置客户端的供应商、代理及扩展，诊断请求 |
 
-页面分工和统计口径见 [WORKBENCH_NAVIGATION.md](WORKBENCH_NAVIGATION.md)。
 
 ## Codex 登录账号一键切换
 
@@ -154,14 +153,12 @@ pnpm run build:renderer
 pnpm tauri build --no-bundle
 ```
 
-完整依赖、原生回归和 macOS 打包方法见 [TOKENVANE_BUILD.md](TOKENVANE_BUILD.md)。
+完整依赖、原生回归和 macOS 打包方法见 [开发指南](docs/development.md)；提交改动前请阅读 [贡献说明](docs/contributing.md)。
 
 8.0 发布验证覆盖完整应用及 E2E 类型检查、120 项相关前端测试、Windows 正式 EXE 的账号与界面回归，以及 Mac 两种架构各自的原生测试、5 项 UI 回归、签名、DMG 和最终 `.app` 启动检查。验证使用合成账号与本地模拟服务，不代表已逐一验证所有真实供应商的在线授权。
 
 ## 许可与致谢
 
-TokenVane 8 基于 [CC Switch](https://github.com/farion1231/cc-switch) 4.0.46（`5637b12`）重建客户端管理底座，并保留 TokenVane / Codex Usage Desktop 的跨设备统计模块。
-
-项目遵循 MIT 许可证。上游作者、许可和完整署名见 [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；上游项目说明保留在 [README_CC_SWITCH.md](README_CC_SWITCH.md)。
+TokenVane 基于 [CC Switch](https://github.com/farion1231/cc-switch) 构建，遵循 [MIT 许可证](LICENSE)；第三方版权与署名见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 各客户端品牌名称与 Logo 用于识别对应工具，归各自权利人所有。

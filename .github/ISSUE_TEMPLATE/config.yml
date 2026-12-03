@@ -1,12 +1,8 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: "Security Vulnerabilities / 安全漏洞"
-    url: "https://github.com/farion1231/cc-switch/security/advisories/new"
-    about: |
-      Report security vulnerabilities through GitHub Security Advisories.
-      请通过 GitHub 安全公告报告安全漏洞。
-  - name: "Discussions / 讨论区"
-    url: "https://github.com/farion1231/cc-switch/discussions"
-    about: |
-      General discussions and community help.
-      一般讨论和社区帮助。
+  - name: 使用说明
+    url: https://github.com/lkun45598-lgtm/TokenVane#readme
+    about: 下载、首次使用、账号切换与常见问题。
+  - name: 安全问题
+    url: https://github.com/lkun45598-lgtm/TokenVane/security/policy
+    about: 提交前阅读安全反馈方式，不要公开凭据或漏洞细节。
