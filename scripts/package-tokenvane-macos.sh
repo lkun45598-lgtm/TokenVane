@@ -39,7 +39,7 @@ app="$bundle/macos/TokenVane.app"
 [[ -d "$app" ]] || { echo 'Expected TokenVane.app was not produced.' >&2; exit 1; }
 identifier="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist")"
 binary="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
-[[ "$identifier" == com.ccusage.codex.desktop ]] || { echo 'Application storage identity changed.' >&2; exit 1; }
+[[ "$identifier" == com.tokenvane.desktop ]] || { echo 'Application storage identity changed.' >&2; exit 1; }
 [[ "$(/usr/bin/lipo -archs "$app/Contents/MacOS/$binary")" == "$native_arch" ]] || { echo 'Unexpected application architecture.' >&2; exit 1; }
 /usr/bin/codesign --verify --deep --strict "$app"
 if [[ "${TOKENVANE_SIGNED_RELEASE:-0}" == 1 ]]; then
@@ -53,10 +53,12 @@ while IFS= read -r path; do dmgs+=("$path"); done < <(/usr/bin/find "$bundle/dmg
 mkdir -p "$stage/api-tools"
 /usr/bin/ditto "$app" "$stage/TokenVane.app"
 cp "$repo/LICENSE" "$stage/LICENSE.txt"
-cp "$repo/docs/getting-started.md" "$stage/使用说明.md"
+cp "$repo/README.md" "$stage/使用说明.md"
+cp "$repo/THIRD_PARTY_NOTICES.md" "$stage/THIRD_PARTY_NOTICES.md"
 cp "$repo/scripts/api_usage_proxy.py" "$repo/scripts/remote_usage_collector.py" "$stage/api-tools/"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage" "$output/$base.zip"
 cp "${dmgs[0]}" "$output/$base.dmg"
 /usr/bin/hdiutil verify "$output/$base.dmg"
 (cd "$output" && /usr/bin/shasum -a 256 "$base.zip" "$base.dmg" > "$base.sha256")
+python3 scripts/verify-macos-distribution.py "$app" "$target" "$output/verification.json"
 printf 'Created %s.zip and %s.dmg\n' "$base" "$base"

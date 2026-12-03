@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "TokenVane",
-  "version": "7.3.0",
-  "identifier": "com.ccusage.codex.desktop",
+  "version": "8.0.0",
+  "identifier": "com.tokenvane.desktop",
   "build": {
-    "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build",
-    "devUrl": "http://localhost:5173",
-    "frontendDist": "../dist"
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:3000",
+    "beforeDevCommand": "pnpm run dev:renderer",
+    "beforeBuildCommand": "pnpm run build:renderer"
   },
   "app": {
     "macOSPrivateApi": true,
@@ -16,34 +16,59 @@
         "label": "main",
         "title": "TokenVane",
         "titleBarStyle": "Overlay",
-        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 14,
+          "y": 16
+        },
         "width": 1440,
         "height": 960,
-        "minWidth": 1100,
-        "minHeight": 760,
+        "minWidth": 1000,
+        "minHeight": 720,
+        "visible": false,
         "resizable": true,
-        "devtools": true
+        "fullscreen": false,
+        "center": true
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost ws://localhost:5173 http://localhost:5173;"
+      "csp": "default-src 'self'; img-src 'self' data: https: http:; script-src 'self' 'sha256-ls27Lc1OytcVawXPVMplz6LyKz2i9KYAVBw3u79qyB4='; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: http:",
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
     }
   },
   "bundle": {
     "active": true,
+    "targets": "all",
     "createUpdaterArtifacts": false,
     "icon": [
-      "icons/icon.png",
-      "icons/icon.ico",
-      "icons/icon.icns"
-    ]
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "wix": {
+        "template": "wix/per-user-main.wxs"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"
+    }
   },
   "plugins": {
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJDMjlFQThGNDU1RDNBMzMKUldRek9sMUZqK29wdk83KzNIeUVwMEsxaDJXQjRRTkJQUlBOa0QvbWh6UEUybzVaNzZhaHE1MlMK",
-      "endpoints": [
-        "https://tup.itvincent.net/codex-usage-desktop/latest.json?v={{current_version}}&target={{target}}&arch={{arch}}"
-      ]
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "tokenvane"
+        ]
+      }
     }
   }
 }

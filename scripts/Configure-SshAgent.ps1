@@ -17,7 +17,7 @@ try{
         $serviceProcess=Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru
         if($serviceProcess.ExitCode -ne 0){throw 'SSH agent service setup did not complete.'}
     }
-    $root=Join-Path $env:APPDATA 'com.ccusage.codex.desktop\remote-usage-v1'
+    $root=Join-Path (Split-Path $PSScriptRoot -Parent) 'remote-usage-v1'
     $sourcePath=Join-Path $root 'sources.json'
     if(!(Test-Path -LiteralPath $sourcePath)){throw 'Add your server connections in the app first.'}
     $sources=@(Get-Content -LiteralPath $sourcePath -Raw | ConvertFrom-Json)

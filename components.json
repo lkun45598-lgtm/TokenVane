@@ -4,13 +4,19 @@
   "rsc": false,
   "tsx": true,
   "tailwind": {
-    "config": "config/tailwind.config.ts",
-    "css": "src/styles.css",
-    "baseColor": "slate",
-    "cssVariables": true
+    "config": "tailwind.config.cjs",
+    "css": "src/index.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
   },
+  "iconLibrary": "lucide",
   "aliases": {
     "components": "@/components",
-    "utils": "@/lib/utils"
+    "utils": "@/lib/utils",
+    "ui": "@/components/ui",
+    "lib": "@/lib",
+    "hooks": "@/hooks"
   }
 }
+

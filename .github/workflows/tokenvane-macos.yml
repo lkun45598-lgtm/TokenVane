@@ -2,20 +2,22 @@ name: TokenVane macOS
 
 on:
   workflow_dispatch:
-    inputs:
-      sign_release:
-        description: Build a Developer ID signed and notarized distribution
-        type: boolean
-        default: false
+  push:
+    branches: ['release/v8.0.0']
+    paths: ['src/**', 'src-tauri/**', 'e2e/**', 'tests/**', 'scripts/**', 'package.json', 'pnpm-lock.yaml', 'rust-toolchain.toml', '.github/workflows/tokenvane-macos.yml']
 
 permissions:
   contents: read
+
+concurrency:
+  group: tokenvane-macos-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   macos:
     name: macOS ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -27,34 +29,36 @@ jobs:
             runner: macos-15-intel
             target: x86_64-apple-darwin
     env:
-      RUSTC_WRAPPER: ""
       CODEX_USAGE_TIMEZONE: Asia/Shanghai
-      TOKENVANE_E2E_BINARY: ${{ github.workspace }}/src-tauri/target/${{ matrix.target }}/debug/codex-usage-desktop
+      RUSTC_WRAPPER: ''
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '256'
+      TOKENVANE_E2E_BINARY: ${{ github.workspace }}/src-tauri/target/${{ matrix.target }}/debug/cc-switch
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 10.12.3
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: 22
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: '1.95'
           targets: ${{ matrix.target }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: tokenvane-${{ matrix.target }}
+          key: tokenvane-8-${{ matrix.target }}
           cache-on-failure: true
-      - name: Install dependencies and check types
+      - name: Check frontend and account flows
         run: |
           pnpm install --frozen-lockfile
           pnpm typecheck
-          bash -n scripts/Configure-SshAgent.command scripts/package-tokenvane-macos.sh
-          pnpm exec vitest run --config config/vitest.config.ts src/lib/unified-usage.test.ts src/lib/usage-workspace.test.ts src/lib/workspace-time.test.ts
-          pnpm build:web
-      - name: Create an isolated test keychain
+          pnpm exec vitest run src/tokenvane/lib src/tokenvane/HomePage.test.tsx tests/components/AuthCenterPanel.test.tsx tests/components/AuthCenterGroups.test.tsx tests/components/CodexOAuthSection.test.tsx tests/hooks/useManagedAuth.test.tsx
+          pnpm run build:renderer
+      - name: Prepare isolated test keychain
         shell: bash
         run: |
           set -euo pipefail
@@ -67,17 +71,21 @@ jobs:
           security unlock-keychain -p "$key_password" "$test_keychain"
           security list-keychains -d user -s "$test_keychain" "$(cat "$RUNNER_TEMP/tokenvane-original-keychain")"
           security default-keychain -d user -s "$test_keychain"
-      - name: Test native macOS credential integrations
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib macos_ -- --test-threads=1
-      - name: Build the native UI test application
-        run: pnpm test:e2e:build --target ${{ matrix.target }}
-      - name: Test native application, accounts and usage
+      - name: Test native account import, switching and macOS integrations
         run: |
-          pnpm exec wdio run ./e2e/config/wdio.tokenvane.conf.ts
-          pnpm exec wdio run ./e2e/config/wdio.universal.conf.ts
-          pnpm exec wdio run ./e2e/config/wdio.claude.conf.ts
-          pnpm exec wdio run ./e2e/config/wdio.platform.conf.ts
-      - name: Restore and remove the test keychain
+          cargo fetch --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }}
+          python3 scripts/prepare-native-tests.py
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib tokenvane -- --test-threads=1
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib gemini_oauth_client -- --test-threads=1
+      - name: Build native UI regression application
+        env:
+          TAURI_CONFIG: '{"build":{"frontendDist":"../dist-e2e"},"identifier":"com.tokenvane.desktop.e2e"}'
+        run: |
+          pnpm run build:renderer --mode e2e --outDir ../dist-e2e
+          cargo build --manifest-path src-tauri/Cargo.toml --locked --features e2e,tauri/custom-protocol --target ${{ matrix.target }}
+      - name: Test native usage, themes, proxy, MCP, Skills and login switching
+        run: pnpm exec wdio run e2e/wdio.conf.ts
+      - name: Restore test keychain
         if: always()
         shell: bash
         run: |
@@ -89,39 +97,25 @@ jobs:
           if [[ -f "$RUNNER_TEMP/tokenvane-tests.keychain-db" ]]; then
             security delete-keychain "$RUNNER_TEMP/tokenvane-tests.keychain-db"
           fi
-      - name: Build and validate distribution
-        env:
-          TOKENVANE_SIGNED_RELEASE: ${{ inputs.sign_release && '1' || '0' }}
-          APPLE_SIGNING_IDENTITY: ${{ inputs.sign_release && secrets.APPLE_SIGNING_IDENTITY || '-' }}
-          APPLE_CERTIFICATE: ${{ inputs.sign_release && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ inputs.sign_release && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_ID: ${{ inputs.sign_release && secrets.APPLE_ID || '' }}
-          APPLE_PASSWORD: ${{ inputs.sign_release && secrets.APPLE_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ inputs.sign_release && secrets.APPLE_TEAM_ID || '' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$TOKENVANE_SIGNED_RELEASE" == 1 ]]; then
-            for name in APPLE_SIGNING_IDENTITY APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-              [[ -n "${!name}" ]] || { echo "Missing required signing secret: $name" >&2; exit 1; }
-            done
-          fi
-          bash scripts/package-tokenvane-macos.sh '${{ matrix.target }}'
-      - name: Upload packages
+      - name: Build and validate ad-hoc signed distribution
+        run: bash scripts/package-tokenvane-macos.sh '${{ matrix.target }}'
+      - name: Upload distributions
         uses: actions/upload-artifact@v7
         with:
-          name: TokenVane-macOS-${{ matrix.arch }}
+          name: TokenVane-8-macOS-${{ matrix.arch }}
           if-no-files-found: error
           path: |
             dist-macos/*.zip
             dist-macos/*.dmg
             dist-macos/*.sha256
-      - name: Upload test evidence
+            dist-macos/verification.json
+      - name: Upload native verification evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: TokenVane-macOS-${{ matrix.arch }}-test-evidence
+          name: TokenVane-8-macOS-${{ matrix.arch }}-evidence
           if-no-files-found: ignore
           path: |
-            docs/design/tokenvane-*.png
+            artifacts/*.png
+            artifacts/*.json
             logs/*.log

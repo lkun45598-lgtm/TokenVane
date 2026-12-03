@@ -1,0 +1,57 @@
+"""Inspect and launch the actual packaged macOS executable in an isolated home."""
+from pathlib import Path
+import json
+import os
+import plistlib
+import subprocess
+import sys
+import tempfile
+import time
+
+app, target, output = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+with (app / "Contents/Info.plist").open("rb") as stream:
+    info = plistlib.load(stream)
+assert info["CFBundleIdentifier"] == "com.tokenvane.desktop"
+assert info["CFBundleShortVersionString"] == "8.0.0"
+binary = app / "Contents/MacOS" / info["CFBundleExecutable"]
+architecture = subprocess.check_output(["lipo", "-archs", str(binary)], text=True).strip()
+assert architecture == ("arm64" if target.startswith("aarch64") else "x86_64")
+subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+resources = app / "Contents/Resources"
+assert (resources / "LICENSE").is_file()
+assert (resources / "THIRD_PARTY_NOTICES.md").is_file()
+
+with tempfile.TemporaryDirectory(prefix="tokenvane-release-") as directory:
+    home = Path(directory)
+    (home / ".tokenvane").mkdir()
+    for name in (".codex/sessions", ".claude/projects"):
+        (home / name).mkdir(parents=True)
+    (home / ".tokenvane/settings.json").write_text(json.dumps({
+        "language": "zh", "firstRunNoticeConfirmed": True, "newLayoutNoticeConfirmed": True,
+        "whatsNewSeenVersion": "8.0.0", "minimizeToTray": False, "officialQuotaManualOnly": True,
+    }))
+    environment = {**os.environ, "HOME": str(home), "CC_SWITCH_TEST_HOME": str(home),
+                   "CODEX_USAGE_TEST_DATA_DIR": str(home / ".tokenvane/usage"),
+                   "CODEX_HOME": str(home / ".codex"), "CLAUDE_CONFIG_DIR": str(home / ".claude")}
+    log = output.parent / "packaged-app-smoke.log"
+    with log.open("wb") as stream:
+        process = subprocess.Popen([str(binary)], env=environment, stdout=stream, stderr=stream)
+        try:
+            time.sleep(8)
+            assert process.poll() is None, "The packaged application exited during startup"
+            assert any((home / ".tokenvane").glob("*.db")), "Isolated application storage was not initialized"
+            screenshot = output.parent / "packaged-app-smoke.png"
+            subprocess.run(["screencapture", "-x", str(screenshot)], check=False)
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+report = {"version": "8.0.0", "identifier": info["CFBundleIdentifier"], "target": target,
+          "architecture": architecture, "codesignVerified": True, "notarized": False,
+          "licenseResources": True, "packagedAppStartup": True, "isolatedStorage": True}
+output.write_text(json.dumps(report, indent=2) + "\n")
+print(json.dumps(report))

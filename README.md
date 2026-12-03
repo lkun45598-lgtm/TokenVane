@@ -1,66 +1,43 @@
-<div align="center">
-  <img src="src/assets/tokenvane.svg" width="72" height="72" alt="TokenVane" />
-  <h1>TokenVane</h1>
-  <p>跨客户端、跨设备的 AI 用量分析</p>
-  <p>
-    <a href="https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v7.3.0-rc.1"><img alt="Preview" src="https://img.shields.io/badge/release-7.3.0--rc.1-64748b" /></a>
-    <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-64748b" /></a>
-  </p>
-  <p><a href="#下载">下载</a> · <a href="#功能">功能</a> · <a href="docs/getting-started.md">使用指南</a> · <a href="https://github.com/lkun45598-lgtm/TokenVane/issues">反馈</a></p>
-</div>
+# TokenVane 8
 
-TokenVane 将本机客户端、SSH 服务器与 API 日志中的 AI 用量汇集到一个桌面应用。按时间、设备、客户端、项目和模型筛选，查看输入输出 Token、缓存效率与估算成本，并在独立页面查询账号额度和余额。
+先看懂 AI 用量、估算费用和账号额度，再按需管理客户端。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/usage-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/usage-light.png" />
-  <img src="docs/images/usage-dark.png" alt="TokenVane 用量统计" />
-</picture>
-
-<p align="center"><sub>界面预览 · 示例数据</sub></p>
+TokenVane 将本机、SSH 服务器和已接入 API 日志的用量汇集到一个桌面应用。8.0 使用 CC Switch 的客户端管理底座，保留 TokenVane 的跨设备统计，并补充每日活动热力图、统一配色、客户端品牌图标和 Codex 登录账号一键切换。
 
 ## 下载
 
 | 平台 | 安装包 |
 | --- | --- |
-| Windows x64 | [便携 ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v7.3.0-rc.1/TokenVane-7.3.0-Windows-x64.zip) |
-| macOS · Apple Silicon | [DMG](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v7.3.0-rc.1/TokenVane-7.3.0-macOS-arm64.dmg) · [ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v7.3.0-rc.1/TokenVane-7.3.0-macOS-arm64.zip) |
-| macOS · Intel | [DMG](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v7.3.0-rc.1/TokenVane-7.3.0-macOS-x64.dmg) · [ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v7.3.0-rc.1/TokenVane-7.3.0-macOS-x64.zip) |
+| Windows x64 | [便携 ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-Windows-x64.zip) |
+| macOS Apple Silicon | [DMG](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-macOS-arm64.dmg) · [ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-macOS-arm64.zip) |
+| macOS Intel | [DMG](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-macOS-x64.dmg) · [ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-macOS-x64.zip) |
 
-当前为预发布版。Windows 解压后运行 `TokenVane.exe`，需要 WebView2 Runtime；Mac 将应用拖入“应用程序”，当前安装包尚未经过 Apple 公证。版本说明与校验值见 [Release](https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v7.3.0-rc.1)。
+Windows 完整解压后运行 `TokenVane.exe`，保留同目录 DLL，需要 WebView2 Runtime。Mac 将应用拖入“应用程序”；当前 Mac 包为 ad-hoc 签名，尚未经过 Apple 公证。系统首次拦截时可在确认来源后通过 Finder 的“打开”操作或系统隐私与安全设置处理。
 
-## 功能
+[版本说明与 SHA-256 校验值](https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v8.0.0) · [反馈问题](https://github.com/lkun45598-lgtm/TokenVane/issues)
 
-- **用量分析**：输入、输出、缓存读取、缓存写入、加权缓存命中率和参考成本。
-- **时间与筛选**：日、周、月、年、近 24 小时与全部历史，组合筛选设备、客户端、项目和模型。
-- **多设备采集**：自动发现本机日志，通过 SSH 增量同步服务器；应用运行期间每 5 分钟更新。
-- **账号与额度**：查看订阅用量窗口、重置时间，以及 DeepSeek Harness 和 API 余额。
-- **价格管理**：模型参考价与按来源设置的自定义单价，未知模型单列为未计价。
-- **桌面体验**：浅色与深色主题、托盘运行、本机数据存储。
+## 从哪里开始
 
-## 支持的客户端
+- **首页**：今天、本周、本月的 Token 和估算费用，最近七天趋势，以及按账号分组的完整额度。
+- **用量分析**：趋势与项目、模型、会话明细；每日活动热力图、单日峰值、累计量和连续天数。设备、客户端、项目和模型筛选按需展开。
+- **账号与额度**：选择服务查看账号。ChatGPT / Codex 账号旁的“切换 Codex”更新本机登录；“Codex 当前账号”和“代理默认”分别显示。切换后重新启动已打开的 Codex 客户端。
+- **数据来源**：发现本机日志、配置 SSH 服务器和自定义/API 日志，维护模型单价。
+- **客户端管理**：供应商、代理、MCP、Skills、提示词、插件、会话和请求诊断；只在需要配置客户端时进入。
 
-| 来源 | 用量统计 | 账号与额度 |
-| --- | --- | --- |
-| Codex | 本机与服务器日志 | 登录账号的用量窗口与重置时间 |
-| Claude Code | 本机、服务器及子代理日志 | Claude 订阅额度 |
-| Antigravity | 本机保留的会话记录 | 运行中客户端的模型额度 |
-| DeepSeek Harness | 已接入的客户端日志 | 官方平台账号余额 |
-| DeepSeek API | 接入采集的 API 日志 | 官方 API 账户余额 |
-| 其他模型 / API | 支持格式中的用量记录 | — |
+没有日志时，首页会提示接入数据；查看用量无需先配置供应商或代理。界面支持浅色、深色、跟随系统、密度与缩放设置。
 
-## 使用
+## 数据与升级
 
-1. 在“数据源”发现本机客户端，或指定自定义日志目录。
-2. 需要服务器统计时，添加 SSH 连接并完成密钥代理配置。
-3. 在“用量统计”选择时间与筛选条件；在“账号与额度”查询对应平台。
+新版本使用 `~/.tokenvane` 保存应用配置。首次启动合并旧版留存的统计元数据和 Codex 账号，保留已有新版凭据，并保留旧文件；账号按 workspace 与用户身份去重，不将不同 workspace 合并。旧账号如有失效凭据，仍需重新登录。新应用的服务器自动同步默认关闭，检查连接后再开启。
 
-远端采集需要服务器安装 Python 3.8+。目录设置、账号登录和 API 采集方法见 [使用指南](docs/getting-started.md)。
+Codex 一键切换直接支持本机文件式 ChatGPT 登录。钥匙串、临时凭据、WSL 或管理策略限制会给出原因，不静默改变其认证方式。未收录的当前 ChatGPT 登录会先保存，再切走；程序不会自动关闭 Codex。
 
-缓存命中率按 Token 加权计算。成本为按模型单价计算的估算值，实际费用以供应商账单为准。
+Token 来自实际可读日志；费用按模型单价估算，不是订阅账单或余额。未知价格单列未计价。缺失、不可读或没有 usage 的请求无法还原。跨设备统计和“请求与性能”的采集范围不同，总量不能相加。
 
-## 反馈与许可
+## 开发与许可
 
-通过 [Issues](https://github.com/lkun45598-lgtm/TokenVane/issues) 提交问题与建议，日志样例请先脱敏。
+[构建与验收](TOKENVANE_BUILD.md) · [页面与统计口径](WORKBENCH_NAVIGATION.md)
 
-[MIT License](LICENSE)
+基于 [CC Switch](https://github.com/farion1231/cc-switch) 4.0.46（`5637b12`），遵循 MIT；上游说明保留于 [README_CC_SWITCH.md](README_CC_SWITCH.md)。完整署名见 [LICENSE](LICENSE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。TokenVane 使用独立发布渠道，不安装 CC Switch 上游更新包。
+
+Gemini 额度刷新沿用已安装 Gemini CLI 的 OAuth 客户端配置，也可通过 `GEMINI_OAUTH_CLIENT_ID` 与 `GEMINI_OAUTH_CLIENT_SECRET` 成对提供。TokenVane 不内置第三方 OAuth 客户端凭据；无法找到配置时，请先运行 Gemini CLI 更新登录凭据。

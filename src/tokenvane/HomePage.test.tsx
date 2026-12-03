@@ -1,0 +1,39 @@
+import {fireEvent,render,screen} from '@testing-library/react';
+import {beforeEach,describe,expect,it,vi} from 'vitest';
+import HomePage from './HomePage';
+import type {UsageRecord} from './lib/unified-usage';
+
+const fixture=vi.hoisted(()=>({records:[] as UsageRecord[],setScope:vi.fn(),setRange:vi.fn(),setAnalysisTab:vi.fn(),refresh:vi.fn()}));
+vi.mock('react-i18next',()=>({useTranslation:()=>({i18n:{language:'zh'}})}));
+vi.mock('@tanstack/react-query',()=>({useQueries:()=>[]}));
+vi.mock('@/components/shell/AppPageHeader',()=>({AppPageHeader:({title}:{title:string})=><header>{title}</header>}));
+vi.mock('@/components/CodexOauthAccountQuota',()=>({default:()=>null}));
+vi.mock('@/components/settings/auth/AccountQuota',()=>({ClaudeAccountQuota:()=>null,AgyAccountQuota:()=>null}));
+vi.mock('./components/workspace-charts',()=>({WorkspaceTrend:()=> <div>七天趋势</div>,usd:(amount:number)=>`$${amount.toFixed(4)}`}));
+vi.mock('./components/usage-workspace-context',()=>({useUsageWorkspace:()=>({
+  data:{timezone:'Asia/Shanghai',scannedAt:'2026-12-02T12:00:00Z',sources:[]},loading:false,error:'',unique:{records:fixture.records},overrides:{},now:Date.parse('2026-12-02T12:00:00Z'),refresh:fixture.refresh,setScope:fixture.setScope,setRange:fixture.setRange,setAnalysisTab:fixture.setAnalysisTab,
+})}));
+const record=(date:string,amount:number):UsageRecord=>({id:date,date,sourceId:'codex-local',sourceLabel:'Local',client:'codex',model:'fixture-unknown',project:'C:/fixture',usage:[amount,0,0,0]});
+beforeEach(()=>{fixture.records=[];vi.clearAllMocks();});
+describe('Home',()=>{
+  it('gives new users a direct data-connection action without requiring provider setup',()=>{
+    const navigate=vi.fn();render(<HomePage onOpenPage={navigate}/>);
+    expect(screen.getByTestId('first-data-guide')).toBeVisible();
+    expect(screen.getByText(/查看用量无需先配置供应商或代理/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'接入数据来源'}));expect(navigate).toHaveBeenCalledWith('sources');
+  });
+  it('starts with today across all sources and keeps estimates separate from quotas',()=>{
+    fixture.records=[record('2026-12-01',100),record('2026-12-02',200)];
+    render(<HomePage onOpenPage={vi.fn()}/>);
+    expect(screen.queryByTestId('first-data-guide')).toBeNull();
+    expect(screen.getByTestId('home-tokens')).toHaveAttribute('title','200');
+    expect(screen.getByTestId('home-cost')).toHaveTextContent('—');
+    expect(screen.getByText(/200 Token 未计价/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'本周'}));expect(screen.getByTestId('home-tokens')).toHaveAttribute('title','300');
+  });
+  it('opens analysis with matching dates and clears unrelated detail filters',()=>{
+    fixture.records=[record('2026-12-02',200)];const navigate=vi.fn();render(<HomePage onOpenPage={navigate}/>);
+    fireEvent.click(screen.getByRole('button',{name:'每日活动'}));
+    expect(fixture.setRange).toHaveBeenCalledWith('day:2026-12-02');expect(fixture.setScope).toHaveBeenCalledWith({machine:'all',client:'all',project:'all',model:'all'});expect(fixture.setAnalysisTab).toHaveBeenCalledWith('activity');expect(navigate).toHaveBeenCalledWith('analytics');
+  });
+});
