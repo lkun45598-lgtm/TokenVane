@@ -14,11 +14,16 @@ const total = async () =>
 const nav = async (label: string) => {
   await $(`button=${label}`).click();
 };
-const waitForTheme = async (theme: "dark" | "light") => {
+const waitForTheme = async (theme: "dark" | "light", afterReload = false) => {
   await browser.waitUntil(
     async () => {
       try {
-        const classes = await $("html").getAttribute("class");
+        const html = await $("html");
+        if (
+          afterReload &&
+          (await html.getAttribute("data-e2e-document")) === "before-reload"
+        ) return false;
+        const classes = await html.getAttribute("class");
         return (classes ?? "").split(/\s+/).includes(theme);
       } catch (error) {
         // WKWebView can discard an in-flight read while a reload replaces its document.
@@ -105,8 +110,14 @@ describe("TokenVane integrated desktop application", () => {
     await $("button=深色").waitForDisplayed();
     await $("button=深色").click();
     await waitForTheme("dark");
+    // Embedded refresh returns before WKWebView replaces the old document.
+    // Do not accept its already-dark html as evidence of restored state.
+    await browser.execute(() => {
+      document.documentElement.setAttribute("data-e2e-document", "before-reload");
+    });
+    expect(await $("html").getAttribute("data-e2e-document")).toBe("before-reload");
     await browser.refresh();
-    await waitForTheme("dark");
+    await waitForTheme("dark", true);
     await nav("返回");
     await nav("用量分析");
     await browser.waitUntil(async () => (await total()) === 1133);
