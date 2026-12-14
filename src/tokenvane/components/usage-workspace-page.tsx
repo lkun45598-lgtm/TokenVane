@@ -21,22 +21,22 @@ import type {DashboardView} from "./dashboard-header";
 export function EstimatePage({mode="overview",onNavigate}:{mode?:"overview"|"explore"|"pricing"|"sources";onNavigate?:(view:DashboardView)=>void}){
   const {i18n}=useTranslation(),zh=i18n.language.startsWith("zh");
   const text=(cn:string,en:string)=>zh?cn:en;
-  const {data,loading,error,unique,overrides,range,timeWindow,now,scope:storedScope,setScope,refresh}=useUsageWorkspace();
+  const {data,loading,error,unique,overrides,prices,range,timeWindow,now,scope:storedScope,setScope,refresh}=useUsageWorkspace();
   const scope=storedScope;
   const [page,setPage]=useState(0);
   useEffect(()=>{void refresh(false);},[refresh]);
   const dated=useMemo(()=>selectWorkspaceRows(unique.records,mode==="pricing"?workspaceTimeWindow("all",timeWindow.timezone,now):timeWindow),[unique,timeWindow,mode,now]);
   const rows=useMemo(()=>scopeRows(dated,scope),[dated,scope,mode]);
   const missingTimes=useMemo(()=>timeWindow.kind==="24h"?scopeRows(unique.records,scope).filter(row=>!validTimestamp(row)&&row.date>=timeWindow.startDate&&row.date<=timeWindow.endDate).length:0,[timeWindow,unique,scope]);
-  const summary=useMemo(()=>summarizeEstimate(rows,overrides),[rows,overrides]);
+  const summary=useMemo(()=>summarizeEstimate(rows,overrides,prices),[rows,overrides,prices]);
   const fleet=useMemo(()=>{
-    const groups=groupWorkspaceRows(scopeRows(dated,{...scope,machine:"all"}),"machine",overrides);
+    const groups=groupWorkspaceRows(scopeRows(dated,{...scope,machine:"all"}),"machine",overrides,prices);
     for(const source of data?.sources??[]){const key=machineKey(source.id);if(!groups.some(group=>group.key===key))groups.push({key,label:key==="local"?text("本机","Local"):source.label,tokens:0,cost:0,unpriced:0,calls:0,latest:"",models:new Set<string>()});}
     return groups.sort((a,b)=>(a.key==="local"?"0":a.key).localeCompare(b.key==="local"?"0":b.key));
-  },[dated,overrides,data,zh,scope]);
-  const projects=useMemo(()=>groupWorkspaceRows(rows,"project",overrides),[rows,overrides]);
+  },[dated,overrides,prices,data,zh,scope]);
+  const projects=useMemo(()=>groupWorkspaceRows(rows,"project",overrides,prices),[rows,overrides,prices]);
   const machineRows=useMemo(()=>scopeRows(dated,{...scope,client:"all"}),[dated,scope]);
-  const clients=useMemo(()=>groupWorkspaceRows(machineRows,"client",overrides),[machineRows,overrides]);
+  const clients=useMemo(()=>groupWorkspaceRows(machineRows,"client",overrides,prices),[machineRows,overrides,prices]);
   const warnings=(data?.warnings.length??0)+unique.invalid+unique.conflicts;
   useEffect(()=>{setPage(0);},[range,scope]);
   const drill=(machine:string,client=scope.client,project=scope.project)=>{setScope({...scope,machine,client,project});};
@@ -58,7 +58,7 @@ export function EstimatePage({mode="overview",onNavigate}:{mode?:"overview"|"exp
         <Metric label={text("估算成本","Estimated cost")} value={data&&summary.pricedTokens?usd(summary.cost,summary.cost>0&&summary.cost<.01?4:2):"—"} exact={usd(summary.cost,6)} testId="estimate-cost" detail={text("按模型单价 · USD","Model token rates · USD")}/>
       </div>
       <div className="analytics-meta"><span>{data?`${text("更新于","Updated")} ${dayjs(data.scannedAt).format("MM-DD HH:mm")}`:text("等待数据","Awaiting data")}</span><span>{text("价格覆盖率","Pricing coverage")} <strong data-testid="estimate-coverage">{coverage}</strong></span><span>{text("未计价","Unpriced")} <strong data-testid="estimate-unpriced" title={formatNumber(summary.unpricedTokens)}>{formatCompactNumber(summary.unpricedTokens)}</strong> Token</span>{warnings?<button onClick={()=>onNavigate?.("servers")}><TriangleAlert className="size-3.5"/>{text("查看数据状态","Data status")}<ChevronRight className="size-3"/></button>:null}</div>
-      <div className="analytics-chart-layout"><WorkspaceTrend rows={rows} overrides={overrides} timeWindow={timeWindow}/><WorkspaceClients rows={rows} overrides={overrides} onClient={client=>drill(scope.machine,client,scope.project)}/></div>
+      <div className="analytics-chart-layout"><WorkspaceTrend rows={rows} overrides={overrides} prices={prices} timeWindow={timeWindow}/><WorkspaceClients rows={rows} overrides={overrides} prices={prices} onClient={client=>drill(scope.machine,client,scope.project)}/></div>
       <section className="workspace-panel token-distribution"><div><h2>{text("Token 构成","Token composition")}</h2><p>{text("输入、缓存与输出的分项计数","Input, cache and output breakdown")}</p></div><div className="distribution-values">{([
         [text("未缓存输入","Uncached input"),summary.uncachedInputTokens,"#547aaf","estimate-uncached"],
         [text("缓存读取","Cache reads"),summary.cachedInputTokens,"#228b7a","estimate-cache-read"],
@@ -78,9 +78,9 @@ function Metric({label,value,exact,testId,detail,accent=false}:{label:string;val
 }
 function InfoCard({label,value,description}:{label:string;value:string;description?:string}){return <div className="workspace-panel p-5"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-4 text-2xl font-semibold tabular-nums">{value}</p>{description?<p className="mt-2 text-xs text-muted-foreground">{description}</p>:null}</div>;}
 function ModelDetails({rows}:{rows:UsageRecord[]}){
-  const {overrides}=useUsageWorkspace();
+  const {overrides,prices}=useUsageWorkspace();
   const {i18n}=useTranslation(),zh=i18n.language.startsWith("zh");
-  const summary=useMemo(()=>summarizeEstimate(rows,overrides),[rows,overrides]);
+  const summary=useMemo(()=>summarizeEstimate(rows,overrides,prices),[rows,overrides,prices]);
   return <div className="overflow-x-auto"><table data-testid="estimate-model-table" className="workspace-table"><thead><tr>{[zh?"模型 / 来源":"Model / source",zh?"未缓存输入":"Input",zh?"缓存读取":"Cache read",zh?"缓存写入":"Cache write",zh?"输出":"Output",zh?"缓存命中率":"Cache hit","USD"].map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>{summary.models.map(item=><tr key={item.key}><td><span className="font-medium">{item.model}</span><span className="mt-1 block text-[11px] text-muted-foreground">{item.sourceLabel}</span></td>{item.usage.map((value,i)=><td key={i} className="tabular-nums">{formatCompactNumber(value)}</td>)}<td className="tabular-nums">{item.usage[0]+item.usage[1]+item.usage[2]?`${(item.usage[1]/(item.usage[0]+item.usage[1]+item.usage[2])*100).toFixed(2)}%`:"—"}</td><td>{item.pricedTokens?usd(item.cost,4):zh?"未计价":"Unpriced"}</td></tr>)}</tbody></table></div>;
 }
 

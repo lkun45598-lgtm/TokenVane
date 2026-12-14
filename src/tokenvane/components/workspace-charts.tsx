@@ -6,15 +6,15 @@ import {formatCompactNumber,formatNumber} from "@/tokenvane/lib/formatters";
 import {clientLabel} from "@/tokenvane/lib/remote-usage";
 import {CLIENT_COLORS,groupWorkspaceRows,workspaceTimeline} from "@/tokenvane/lib/usage-workspace";
 import type {UsageRecord} from "@/tokenvane/lib/unified-usage";
-import type {RateOverrides} from "@/tokenvane/lib/estimate-pricing";
+import type {RateOverrides,ReferencePrices} from "@/tokenvane/lib/estimate-pricing";
 import type {TimeWindow} from "@/tokenvane/lib/workspace-time";
 
 export const usd=(value:number,digits=2)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value);
 const tooltipStyle={background:"var(--bg-card)",border:"1px solid hsl(var(--border))",borderRadius:8,padding:12,fontSize:12,boxShadow:"0 8px 30px rgb(0 0 0 / .08)"};
-export function WorkspaceTrend({rows,overrides,timeWindow,compact=false}:{rows:UsageRecord[];overrides:RateOverrides;timeWindow?:TimeWindow;compact?:boolean}){
+export function WorkspaceTrend({rows,overrides,prices,timeWindow,compact=false}:{rows:UsageRecord[];overrides:RateOverrides;prices?:ReferencePrices;timeWindow?:TimeWindow;compact?:boolean}){
   const {i18n}=useTranslation(),zh=i18n.language.startsWith("zh");
   const [metric,setMetric]=useState<"tokens"|"input"|"output"|"cache"|"cost">("tokens");
-  const timeline=useMemo(()=>workspaceTimeline(rows,overrides,timeWindow),[rows,overrides,timeWindow]);
+  const timeline=useMemo(()=>workspaceTimeline(rows,overrides,timeWindow,prices),[rows,overrides,timeWindow,prices]);
   const id=useId().replaceAll(":","");
   const format=metric!=="cost"?formatCompactNumber:(value:number)=>`$${formatCompactNumber(value)}`;
   return <section className="workspace-panel min-w-0 p-5" data-testid="workspace-trend" data-interval={timeline.interval} data-buckets={timeline.points.length} data-chart-tokens={timeline.points.reduce((sum,point)=>sum+point.tokens,0)}>
@@ -23,9 +23,9 @@ export function WorkspaceTrend({rows,overrides,timeWindow,compact=false}:{rows:U
     {timeline.unassignedTokens>0?<p className="mt-3 text-xs leading-relaxed text-warning-foreground" data-testid="workspace-unassigned-hours">{zh?`${formatNumber(timeline.unassignedTokens)} Token 缺少小时信息，已计入总量。`:`${formatNumber(timeline.unassignedTokens)} tokens have a date only. They remain in the daily total but cannot be assigned to an hour. Re-sync to recover retained timestamps.`}</p>:null}
   </section>;
 }
-export function WorkspaceClients({rows,overrides,onClient}:{rows:UsageRecord[];overrides:RateOverrides;onClient:(client:string)=>void}){
+export function WorkspaceClients({rows,overrides,prices,onClient}:{rows:UsageRecord[];overrides:RateOverrides;prices?:ReferencePrices;onClient:(client:string)=>void}){
   const {i18n}=useTranslation(),zh=i18n.language.startsWith("zh");
-  const groups=useMemo(()=>groupWorkspaceRows(rows,"client",overrides),[rows,overrides]);
+  const groups=useMemo(()=>groupWorkspaceRows(rows,"client",overrides,prices),[rows,overrides,prices]);
   const total=groups.reduce((sum,row)=>sum+row.tokens,0);
   return <section className="workspace-panel p-5" data-testid="workspace-clients"><h2 className="text-[13px] font-semibold">{zh?"客户端构成":"Usage by client"}</h2><p className="mt-1.5 text-xs text-muted-foreground">{zh?"按 Token 用量分布":"Share of token usage"}</p><div className="relative mx-auto mt-1 h-[132px] max-w-64"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={groups} dataKey="tokens" nameKey="key" innerRadius={42} outerRadius={54} paddingAngle={groups.length>1?4:0} stroke="none" startAngle={90} endAngle={-270} isAnimationActive={false}>{groups.map(row=><Cell key={row.key} fill={CLIENT_COLORS[row.key]??"#8d99a8"}/>)}</Pie><Tooltip contentStyle={tooltipStyle} formatter={(value,name)=>[formatCompactNumber(Number(value)),clientLabel(String(name))]}/></PieChart></ResponsiveContainer><div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"><span className="text-2xl font-semibold tabular-nums">{groups.length}</span><span className="mt-1 text-xs text-muted-foreground">{zh?"个客户端":"clients"}</span></div></div><div className="space-y-1">{groups.map(row=><button key={row.key} onClick={()=>onClient(row.key)} className="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1.5 text-xs hover:bg-muted"><span className="flex min-w-0 items-center gap-2 text-left"><i className="size-2 shrink-0 rounded-full" style={{background:CLIENT_COLORS[row.key]??"#8d99a8"}}/><span data-testid="workspace-client-name" className="truncate" title={clientLabel(row.key)}>{clientLabel(row.key)}</span></span><span className="flex shrink-0 gap-2 tabular-nums"><span className="text-muted-foreground">{total?(row.tokens/total*100).toFixed(1):0}%</span><span className="w-12 text-right font-medium">{formatCompactNumber(row.tokens)}</span></span></button>)}</div></section>;
 }

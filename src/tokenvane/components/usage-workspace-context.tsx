@@ -3,11 +3,15 @@ import { createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,
 import { deduplicateUsage,fetchUnifiedUsage,type UnifiedSnapshot } from "@/tokenvane/lib/unified-usage";
 import { EMPTY_SCOPE,type WorkspaceScope } from "@/tokenvane/lib/usage-workspace";
 import type { RateOverrides } from "@/tokenvane/lib/estimate-pricing";
+import { PRICE_CATALOG_KEY, readPriceCatalog, type PriceCatalog } from "@/tokenvane/lib/estimate-price-catalog";
 import {workspaceTimeWindow} from "@/tokenvane/lib/workspace-time";
 
 function useWorkspaceState(){
   const [data,setData]=useState<UnifiedSnapshot|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState("");
   const [overrides,setOverrides]=useState<RateOverrides>({}),[range,setRange]=useState("all"),[scope,setScope]=useState<WorkspaceScope>(EMPTY_SCOPE);
+  const [priceCatalog,setPriceCatalog]=useState(()=>{try{return readPriceCatalog(localStorage.getItem(PRICE_CATALOG_KEY));}catch{return readPriceCatalog(null);}});
+  const savePriceCatalog=useCallback((next:PriceCatalog)=>{localStorage.setItem(PRICE_CATALOG_KEY,JSON.stringify(next));setPriceCatalog(next);},[]);
+  const prices=priceCatalog.prices;
   const [analysisTab,setAnalysisTab]=useState<"overview"|"activity">("overview");
   const clock=()=>import.meta.env.MODE==="e2e"&&localStorage.getItem("workspace-test-now")?Number(localStorage.getItem("workspace-test-now")):Date.now();
   const [now,setNow]=useState(clock);
@@ -27,7 +31,7 @@ function useWorkspaceState(){
     return()=>{active=false;void stop.then(unlisten=>unlisten());};
   },[refresh]);
   const unique=useMemo(()=>deduplicateUsage(data?.records??[]),[data]);
-  return {data,loading,error,overrides,setOverrides,range,setRange,scope,setScope,unique,refresh,timeWindow,now,analysisTab,setAnalysisTab};
+  return {data,loading,error,overrides,setOverrides,prices,priceCatalog,savePriceCatalog,range,setRange,scope,setScope,unique,refresh,timeWindow,now,analysisTab,setAnalysisTab};
 }
 const Context=createContext<ReturnType<typeof useWorkspaceState>|null>(null);
 export function UsageWorkspaceProvider({children}:{children:ReactNode}){const value=useWorkspaceState();return <Context.Provider value={value}>{children}</Context.Provider>;}

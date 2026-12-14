@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { priceUsage, type UsageRecord } from "./unified-usage";
-import type { RateOverrides } from "./estimate-pricing";
+import type { RateOverrides, ReferencePrices } from "./estimate-pricing";
 
 dayjs.extend(utc);
 export type ActivityDay = {
@@ -24,6 +24,7 @@ export function dailyActivity(
   overrides: RateOverrides,
   year: number,
   today: string,
+  prices?: ReferencePrices,
 ) {
   const buckets = new Map<string, ActivityDay>();
   const dateValidity = new Map<string, boolean>();
@@ -39,7 +40,7 @@ export function dailyActivity(
       records: 0,
       future: false,
     };
-    const priced = priceUsage(row, overrides);
+    const priced = priceUsage(row, overrides, prices);
     day.tokens += priced.totalTokens;
     day.cost += priced.cost;
     day.unpricedTokens += priced.unpricedTokens;

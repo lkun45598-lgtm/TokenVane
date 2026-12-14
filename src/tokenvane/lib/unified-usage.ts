@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import dayjs from "dayjs";
-import { rateKey, resolveRates, type RateOverrides } from "./estimate-pricing";
+import { rateKey, resolveRates, type RateOverrides, type ReferencePrices } from "./estimate-pricing";
 
 export type UsageRecord = { id: string; sourceId: string; sourceLabel: string; date: string; timestamp?: number; client: string; model: string; project: string; usage: [number, number, number, number] };
 export type UnifiedSnapshot = {
@@ -52,8 +52,8 @@ export function selectEstimateRows(rows: UsageRecord[], filter: EstimateFilter, 
   return rows.filter(row => row.date >= start && row.date <= end && (filter.source === "all" || row.sourceId === filter.source) && (filter.client === "all" || row.client === filter.client) && (filter.model === "all" || row.model === filter.model));
 }
 
-export function priceUsage(row: UsageRecord, overrides: RateOverrides) {
-  const resolved = resolveRates(row.sourceId, row.model, row.usage[0] + row.usage[1] + row.usage[2], overrides);
+export function priceUsage(row: UsageRecord, overrides: RateOverrides, prices?: ReferencePrices) {
+  const resolved = resolveRates(row.sourceId, row.model, row.usage[0] + row.usage[1] + row.usage[2], overrides, prices);
   let cost = 0, pricedTokens = 0, unpricedTokens = 0;
   row.usage.forEach((tokens, i) => {
     const rate = resolved.rates[i];
@@ -66,11 +66,11 @@ export type EstimateGroup = {
   key: string; sourceId: string; sourceLabel: string; model: string; client: string; date: string;
   cost: number; pricedTokens: number; unpricedTokens: number; totalTokens: number; calls: number; usage: number[];
 };
-export function summarizeEstimate(rows: UsageRecord[], overrides: RateOverrides) {
+export function summarizeEstimate(rows: UsageRecord[], overrides: RateOverrides, prices?: ReferencePrices) {
   const models = new Map<string, EstimateGroup>(), daily = new Map<string, EstimateGroup>(), sources = new Map<string, EstimateGroup>();
   const total = { cost: 0, pricedTokens: 0, unpricedTokens: 0, totalTokens: 0, calls: 0, uncachedInputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, inputTokens: 0, outputTokens: 0 };
   for (const row of rows) {
-    const priced = priceUsage(row, overrides);
+    const priced = priceUsage(row, overrides, prices);
     total.cost += priced.cost; total.pricedTokens += priced.pricedTokens; total.unpricedTokens += priced.unpricedTokens; total.totalTokens += priced.totalTokens; total.calls++;
     total.uncachedInputTokens += row.usage[0]; total.cachedInputTokens += row.usage[1]; total.cacheWriteTokens += row.usage[2];
     total.inputTokens += row.usage[0] + row.usage[1] + row.usage[2]; total.outputTokens += row.usage[3];

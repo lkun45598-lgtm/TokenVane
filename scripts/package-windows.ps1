@@ -1,6 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$Binary,[Parameter(Mandatory=$true)][string]$Output)
 $ErrorActionPreference='Stop'
 $packageRepo=Split-Path -Parent $PSScriptRoot
+$packageVersion=(Get-Content -LiteralPath (Join-Path $packageRepo 'package.json') -Raw | ConvertFrom-Json).version
 if (!(Test-Path -LiteralPath $Binary -PathType Leaf)) { throw "Native binary missing: $Binary" }
 if (Test-Path -LiteralPath (Join-Path $Output 'TokenVane.exe')) { throw 'Choose a new output directory to preserve the previous package.' }
 New-Item -ItemType Directory -Path $Output -Force | Out-Null
@@ -35,8 +36,8 @@ $packageTools=Join-Path $Output 'api-tools'
 New-Item -ItemType Directory -Path $packageTools -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $packageRepo 'scripts\remote_usage_collector.py') -Destination $packageTools
 Copy-Item -LiteralPath (Join-Path $packageRepo 'scripts\api_usage_proxy.py') -Destination $packageTools
-$packageNotes=@'
-TokenVane 8.0.0 · CC Switch 整合版
+$packageNotes=@"
+TokenVane $packageVersion · CC Switch 整合版
 
 完整解压后双击 TokenVane.exe，保留同目录 DLL。需要 Windows WebView2 Runtime。
 
@@ -62,15 +63,16 @@ TokenVane 8.0.0 · CC Switch 整合版
 客户端管理中的 MCP、Skills：统一配置、按客户端启用、导入和安装管理。
 管理区「请求与性能」展示代理请求、时延与会话分析；「用量分析」保持原统计口径。
 两个页面的总量不能相加。模型价格估算不等于实际账单或订阅额度。
+「数据来源」→「模型单价」→「更新参考价格」可独立刷新价格并重估历史记录，自定义价格优先。
 
 原有本机、SSH 服务器、Antigravity、DeepSeek、Claude 与 API 日志仍按实际可读范围采集。
 首次更换供应商或启用路由前，在界面查看目标客户端和配置变化。已有会话可能需要重启客户端才能采用新配置。
 
 基于 CC Switch 4.0.46（5637b12），遵循 MIT 许可证；完整署名见随包说明。
 这是本地整合版本，后续更新由 TokenVane 渠道提供。
-'@
+"@
 [IO.File]::WriteAllText((Join-Path $Output '使用说明.txt'),$packageNotes,[Text.UTF8Encoding]::new($true))
 $packageHash=(Get-FileHash -LiteralPath (Join-Path $Output 'TokenVane.exe') -Algorithm SHA256).Hash
-$packageManifest=[ordered]@{version='8.0.0';upstream='5637b12ec3161be8c61927b29ecec1a44f76cd2d';sha256=$packageHash;files=@(Get-ChildItem -File -LiteralPath $Output | Select-Object -ExpandProperty Name)}
+$packageManifest=[ordered]@{version=$packageVersion;upstream='5637b12ec3161be8c61927b29ecec1a44f76cd2d';sha256=$packageHash;files=@(Get-ChildItem -File -LiteralPath $Output | Select-Object -ExpandProperty Name)}
 [IO.File]::WriteAllText((Join-Path $Output 'build-manifest.json'),($packageManifest|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
 Write-Output ($packageManifest|ConvertTo-Json -Depth 5)

@@ -48,7 +48,7 @@ export function DailyActivityPage({
   const { i18n } = useTranslation(),
     zh = i18n.language.startsWith("zh");
   const text = (cn: string, en: string) => (zh ? cn : en);
-  const { data, unique, overrides, scope, now, refresh, loading, error } =
+  const { data, unique, overrides, prices, scope, now, refresh, loading, error } =
     useUsageWorkspace();
   const zone =
     data?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -65,8 +65,8 @@ export function DailyActivityPage({
     [unique, scope],
   );
   const activity = useMemo(
-    () => dailyActivity(records, overrides, year, today),
-    [records, overrides, year, today],
+    () => dailyActivity(records, overrides, year, today, prices),
+    [records, overrides, year, today, prices],
   );
   const years = useMemo(
     () =>

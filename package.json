@@ -1,6 +1,6 @@
 {
   "name": "tokenvane",
-  "version": "8.0.0",
+  "version": "8.0.1",
   "description": "TokenVane: client management and cross-device usage analytics, based on CC Switch.",
   "type": "module",
   "scripts": {

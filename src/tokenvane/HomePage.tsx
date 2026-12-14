@@ -47,6 +47,7 @@ export default function HomePage({
     refresh,
     unique,
     overrides,
+    prices,
     now,
     setRange,
     setScope,
@@ -69,8 +70,8 @@ export default function HomePage({
     [unique, window],
   );
   const summary = useMemo(
-    () => summarizeEstimate(selected, overrides),
-    [selected, overrides],
+    () => summarizeEstimate(selected, overrides, prices),
+    [selected, overrides, prices],
   );
   const recentRows = useMemo(
     () => selectWorkspaceRows(unique.records, recent),
@@ -257,6 +258,7 @@ export default function HomePage({
                   <WorkspaceTrend
                     rows={recentRows}
                     overrides={overrides}
+                    prices={prices}
                     timeWindow={recent}
                     compact
                   />

@@ -375,6 +375,7 @@ pub async fn fetch_models_dev() -> Result<String, String> {
     let client = crate::proxy::http_client::get();
     let mut response = client
         .get(MODELS_DEV_API_URL)
+        .header(reqwest::header::USER_AGENT, concat!("TokenVane/", env!("CARGO_PKG_VERSION")))
         .header(reqwest::header::ACCEPT_ENCODING, "gzip")
         .timeout(Duration::from_secs(MODELS_DEV_FETCH_TIMEOUT_SECS))
         .send()
