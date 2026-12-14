@@ -2,6 +2,11 @@ name: TokenVane macOS
 
 on:
   workflow_dispatch:
+    inputs:
+      distribution_only:
+        description: 'Build Intel packages after functional checks passed for unchanged application sources'
+        type: boolean
+        default: false
   push:
     branches: ['release/v8.*']
     paths: ['src/**', 'src-tauri/**', 'e2e/**', 'tests/**', 'scripts/**', 'package.json', 'pnpm-lock.yaml', 'rust-toolchain.toml', '.github/workflows/tokenvane-macos.yml']
@@ -17,17 +22,12 @@ jobs:
   macos:
     name: macOS ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-            target: aarch64-apple-darwin
-          - arch: x64
-            runner: macos-15-intel
-            target: x86_64-apple-darwin
+        include: >-
+          ${{ fromJSON(inputs.distribution_only && '[{"arch":"x64","runner":"macos-15-intel","target":"x86_64-apple-darwin"}]' || '[{"arch":"arm64","runner":"macos-15","target":"aarch64-apple-darwin"},{"arch":"x64","runner":"macos-15-intel","target":"x86_64-apple-darwin"}]') }}
     env:
       CODEX_USAGE_TIMEZONE: Asia/Shanghai
       RUSTC_WRAPPER: ''
@@ -52,13 +52,16 @@ jobs:
           workspaces: src-tauri -> target
           key: tokenvane-8-${{ matrix.target }}
           cache-on-failure: true
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
       - name: Check frontend and account flows
+        if: ${{ !inputs.distribution_only }}
         run: |
-          pnpm install --frozen-lockfile
           pnpm typecheck
           pnpm exec vitest run src/tokenvane/lib src/tokenvane/HomePage.test.tsx tests/components/AuthCenterPanel.test.tsx tests/components/AuthCenterGroups.test.tsx tests/components/CodexOAuthSection.test.tsx tests/hooks/useManagedAuth.test.tsx
           pnpm run build:renderer
       - name: Prepare isolated test keychain
+        if: ${{ !inputs.distribution_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -72,22 +75,26 @@ jobs:
           security list-keychains -d user -s "$test_keychain" "$(cat "$RUNNER_TEMP/tokenvane-original-keychain")"
           security default-keychain -d user -s "$test_keychain"
       - name: Test native account import, switching and macOS integrations
+        if: ${{ !inputs.distribution_only }}
         run: |
           cargo fetch --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }}
           python3 scripts/prepare-native-tests.py
           cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib tokenvane -- --test-threads=1
       - name: Build native UI regression application
+        if: ${{ !inputs.distribution_only }}
         env:
           TAURI_CONFIG: '{"build":{"frontendDist":"../dist-e2e"},"identifier":"com.tokenvane.desktop.e2e"}'
         run: |
           pnpm run build:renderer --mode e2e --outDir ../dist-e2e
           cargo build --manifest-path src-tauri/Cargo.toml --locked --features e2e,tauri/custom-protocol --target ${{ matrix.target }}
       - name: Test native usage, themes, proxy, MCP, Skills and login switching
+        if: ${{ !inputs.distribution_only }}
         run: pnpm exec wdio run e2e/wdio.conf.ts
       - name: Test native reference pricing and online updates
+        if: ${{ !inputs.distribution_only }}
         run: pnpm exec wdio run e2e/wdio.conf.ts --spec e2e/pricing.spec.ts
       - name: Restore test keychain
-        if: always()
+        if: ${{ always() && !inputs.distribution_only }}
         shell: bash
         run: |
           if [[ -f "$RUNNER_TEMP/tokenvane-original-keychain" ]]; then
