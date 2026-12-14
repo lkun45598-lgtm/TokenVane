@@ -3,7 +3,7 @@ on:
   pull_request:
   push:
     branches: [main, 'release/v8.*']
-    paths: ['src/**', 'tests/**', 'e2e/**', 'package.json', 'pnpm-lock.yaml', 'tsconfig*.json', '.github/workflows/tokenvane-checks.yml']
+    paths: ['src/**', 'tests/**', 'e2e/**', 'scripts/**', 'package.json', 'pnpm-lock.yaml', 'tsconfig*.json', '.github/workflows/tokenvane-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read

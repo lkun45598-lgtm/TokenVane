@@ -9,10 +9,12 @@ import tempfile
 import time
 
 app, target, output = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+config = Path(__file__).resolve().parents[1] / "src-tauri/tauri.conf.json"
+expected_version = json.loads(config.read_text(encoding="utf-8"))["version"]
 with (app / "Contents/Info.plist").open("rb") as stream:
     info = plistlib.load(stream)
 assert info["CFBundleIdentifier"] == "com.tokenvane.desktop"
-assert info["CFBundleShortVersionString"] == "8.0.0"
+assert info["CFBundleShortVersionString"] == expected_version
 binary = app / "Contents/MacOS" / info["CFBundleExecutable"]
 architecture = subprocess.check_output(["lipo", "-archs", str(binary)], text=True).strip()
 assert architecture == ("arm64" if target.startswith("aarch64") else "x86_64")
@@ -28,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="tokenvane-release-") as directory:
         (home / name).mkdir(parents=True)
     (home / ".tokenvane/settings.json").write_text(json.dumps({
         "language": "zh", "firstRunNoticeConfirmed": True, "newLayoutNoticeConfirmed": True,
-        "whatsNewSeenVersion": "8.0.0", "minimizeToTray": False, "officialQuotaManualOnly": True,
+        "whatsNewSeenVersion": expected_version, "minimizeToTray": False, "officialQuotaManualOnly": True,
     }))
     environment = {**os.environ, "HOME": str(home), "CC_SWITCH_TEST_HOME": str(home),
                    "CODEX_USAGE_TEST_DATA_DIR": str(home / ".tokenvane/usage"),
@@ -50,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="tokenvane-release-") as directory:
                 process.kill()
                 process.wait()
 
-report = {"version": "8.0.0", "identifier": info["CFBundleIdentifier"], "target": target,
+report = {"version": expected_version, "identifier": info["CFBundleIdentifier"], "target": target,
           "architecture": architecture, "codesignVerified": True, "notarized": False,
           "licenseResources": True, "packagedAppStartup": True, "isolatedStorage": True}
 output.write_text(json.dumps(report, indent=2) + "\n")
