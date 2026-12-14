@@ -2,7 +2,7 @@ name: TokenVane source checks
 on:
   pull_request:
   push:
-    branches: [main, 'release/v8.0.0']
+    branches: [main, 'release/v8.*']
     paths: ['src/**', 'tests/**', 'e2e/**', 'package.json', 'pnpm-lock.yaml', 'tsconfig*.json', '.github/workflows/tokenvane-checks.yml']
   workflow_dispatch:
 permissions:

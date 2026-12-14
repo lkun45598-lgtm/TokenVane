@@ -6,7 +6,7 @@ TokenVane 是面向 AI 编程工具的中文桌面工作台。它把本机日志
 
 8.0 基于 CC Switch 重建客户端管理底座，加入供应商切换、本地代理、MCP、Skills 等功能。默认首页仍围绕用量、费用和额度，查看统计无需先配置代理或供应商。
 
-[下载 8.0.0](https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v8.0.0) · [快速开始](#快速开始) · [账号切换](#codex-登录账号一键切换) · [反馈问题](https://github.com/lkun45598-lgtm/TokenVane/issues) · [构建说明](docs/development.md)
+[下载 8.0.1](https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v8.0.1) · [快速开始](#快速开始) · [账号切换](#codex-登录账号一键切换) · [反馈问题](https://github.com/lkun45598-lgtm/TokenVane/issues) · [构建说明](docs/development.md)
 
 ![每日活动：年度用量热力图与统计摘要](docs/tokenvane/daily-activity.png)
 
@@ -16,14 +16,14 @@ TokenVane 是面向 AI 编程工具的中文桌面工作台。它把本机日志
 
 | 平台 | 下载 | 打开方式 |
 | --- | --- | --- |
-| Windows x64 | [便携 ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-Windows-x64.zip) | 完整解压，运行 `TokenVane.exe` |
-| macOS Apple Silicon | [DMG](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-macOS-arm64.dmg) · [ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-macOS-arm64.zip) | 适用于 M 系列芯片，将应用拖入“应用程序” |
-| macOS Intel | [DMG](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-macOS-x64.dmg) · [ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/TokenVane-8.0.0-macOS-x64.zip) | 适用于 Intel 芯片，将应用拖入“应用程序” |
+| Windows x64 | [便携 ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.1/TokenVane-8.0.1-Windows-x64.zip) | 完整解压，运行 `TokenVane.exe` |
+| macOS Apple Silicon | [DMG](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.1/TokenVane-8.0.1-macOS-arm64.dmg) · [ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.1/TokenVane-8.0.1-macOS-arm64.zip) | 适用于 M 系列芯片，将应用拖入“应用程序” |
+| macOS Intel | [DMG](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.1/TokenVane-8.0.1-macOS-x64.dmg) · [ZIP](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.1/TokenVane-8.0.1-macOS-x64.zip) | 适用于 Intel 芯片，将应用拖入“应用程序” |
 
 - Windows 需要 WebView2 Runtime；请保留 ZIP 中与 EXE 同目录的 DLL，不要只复制 EXE。
 - Mac 包使用 ad-hoc 签名，**尚未经过 Apple 公证**。确认下载来源后，可通过 Finder 的“打开”或系统“隐私与安全”设置允许启动。
 - 本次提供 Windows x64、Mac arm64 与 Mac x64；没有发布 Linux 或 Windows ARM 安装包。
-- 校验文件：[SHA256SUMS.txt](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.0/SHA256SUMS.txt)。Mac ZIP 另附说明与 API 日志辅助脚本。
+- 校验文件：[SHA256SUMS.txt](https://github.com/lkun45598-lgtm/TokenVane/releases/download/v8.0.1/SHA256SUMS.txt)。Mac ZIP 另附说明与 API 日志辅助脚本。
 
 ## 快速开始
 
@@ -33,6 +33,13 @@ TokenVane 是面向 AI 编程工具的中文桌面工作台。它把本机日志
 4. **最后按需配置客户端。** 只有在切换 API 供应商、启用本地代理或管理 MCP / Skills 时，才需要进入“客户端管理”。
 
 外观设置位于“设置 → 通用”，支持浅色、深色、跟随系统、界面密度与缩放。
+
+## 8.0.1 计价修复
+
+- 补齐 GPT-6.3 Astra、Opus 5、Claude 官方日期型号及 DeepSeek Flash 的参考价格，修正 GPT-5.6 Sol 单价。
+- 在 **“数据来源 → 模型单价 → 更新参考价格”** 独立刷新参考价，立即重新估算历史记录；自定义单价保持优先，更新失败保留原价格。
+- 在线价格来自 models.dev 的 OpenAI、Anthropic、Google 原厂文本模型条目。未知代理别名、自部署模型及缓存写入期限缺失的部分继续单列未计价。
+- 金额按当前参考价估算，不是历史账单。DeepSeek 使用峰时参考价，非峰时价格低 50%。
 
 ## 8.0 的主要变化
 

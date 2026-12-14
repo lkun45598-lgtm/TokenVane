@@ -3,7 +3,7 @@ name: TokenVane macOS
 on:
   workflow_dispatch:
   push:
-    branches: ['release/v8.0.0']
+    branches: ['release/v8.*']
     paths: ['src/**', 'src-tauri/**', 'e2e/**', 'tests/**', 'scripts/**', 'package.json', 'pnpm-lock.yaml', 'rust-toolchain.toml', '.github/workflows/tokenvane-macos.yml']
 
 permissions:
@@ -84,6 +84,8 @@ jobs:
           cargo build --manifest-path src-tauri/Cargo.toml --locked --features e2e,tauri/custom-protocol --target ${{ matrix.target }}
       - name: Test native usage, themes, proxy, MCP, Skills and login switching
         run: pnpm exec wdio run e2e/wdio.conf.ts
+      - name: Test native reference pricing and online updates
+        run: pnpm exec wdio run e2e/wdio.conf.ts --spec e2e/pricing.spec.ts
       - name: Restore test keychain
         if: always()
         shell: bash
