@@ -73,8 +73,8 @@ vi.mock("@/components/settings/ImportExportSection", () => ({
   ),
 }));
 
-vi.mock("@/components/settings/AboutSection", () => ({
-  AboutSection: ({ isPortable }: any) => <div>about:{String(isPortable)}</div>,
+vi.mock("@/tokenvane/TokenVaneAbout", () => ({
+  TokenVaneAbout: () => <div>about-tokenvane</div>,
 }));
 
 const renderDialog = (

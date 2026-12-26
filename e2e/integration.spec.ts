@@ -161,6 +161,12 @@ describe("TokenVane integrated desktop application", () => {
     await nav("用量分析");
     await browser.setWindowSize(1440, 960);
     await browser.waitUntil(async () => (await total()) === 1133);
+    const surfaces = await browser.execute(() =>
+      [".desktop-sidebar", "#content-area", "#main-content", ".analytics-kpi-grid"].map(
+        (selector) => getComputedStyle(document.querySelector(selector)!).backgroundColor,
+      ),
+    );
+    expect(surfaces).toEqual(Array(4).fill("rgb(255, 255, 255)"));
     await browser.saveScreenshot(resolve("artifacts/tokenvane-light-1440.png"));
   });
   it("switches a provider and forwards an actual request through the local proxy", async () => {

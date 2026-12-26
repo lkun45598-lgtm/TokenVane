@@ -1,5 +1,5 @@
 use serde_json::{json,Value};
-use std::{fs,io::Read,path::PathBuf,time::Duration};
+use std::{fs,io::Read,time::Duration};
 #[tauri::command]
 pub fn deepseek_api_configured()->Result<bool,String>{
     if std::env::var("DEEPSEEK_API_KEY").is_ok_and(|s|!s.trim().is_empty()){return Ok(true);}
@@ -10,7 +10,7 @@ pub fn deepseek_api_configured()->Result<bool,String>{
 pub fn forget_deepseek_api_key()->Result<(),String>{crate::tokenvane::secure_store::forget()}
 
 fn harness_grant()->Result<String,String>{
-    let home=crate::tokenvane::workspace_sources::path("deepseek",std::env::var_os("DSH_HOME").map(PathBuf::from).unwrap_or_else(||dirs::home_dir().unwrap_or_default().join(".dsh")));
+    let home = crate::tokenvane::deepseek_usage::home();
     let raw=fs::read(home.join(".credentials.yaml")).map_err(|_|"请先在 DeepSeek Harness 登录账号，再刷新额度")?;
     if raw.len()>2*1024*1024{return Err("Harness 凭据文件过大，无法读取".into());}
     let value:Value=serde_yaml::from_slice(&raw).map_err(|_|"Harness 凭据格式不受支持，请在客户端重新登录")?;

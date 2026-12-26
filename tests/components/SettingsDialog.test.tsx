@@ -131,8 +131,8 @@ vi.mock("@/components/ui/dialog", () => ({
   DialogDescription: ({ children }: any) => <div>{children}</div>,
 }));
 
-vi.mock("@/components/settings/AboutSection", () => ({
-  AboutSection: ({ isPortable }: any) => <div>about:{String(isPortable)}</div>,
+vi.mock("@/tokenvane/TokenVaneAbout", () => ({
+  TokenVaneAbout: () => <div>about-tokenvane</div>,
 }));
 vi.mock("@/components/settings/WebdavSyncSection", () => ({
   WebdavSyncSection: () => <div>webdav-sync-section</div>,
@@ -379,7 +379,7 @@ describe("SettingsPage", () => {
     rerenderWith({ section: "about" });
 
     expect(scrollContainer.scrollTop).toBe(0);
-    expect(screen.getByText("about:false")).toBeInTheDocument();
+    expect(screen.getByText("about-tokenvane")).toBeInTheDocument();
   });
 
   describe("app configuration navigation", () => {

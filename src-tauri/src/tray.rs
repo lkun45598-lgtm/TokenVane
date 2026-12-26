@@ -3635,7 +3635,12 @@ pub fn handle_tray_menu_event(app: &tauri::AppHandle, event_id: &str) {
             }
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(e) = crate::commands::install_update_and_restart(app.clone()).await {
+                let Some(package) = crate::app_update::ready() else {
+                    return;
+                };
+                if let Err(e) =
+                    crate::commands::install_update_and_restart(app.clone(), package.version).await
+                {
                     log::error!("托盘安装更新失败: {e}");
                     // 失败原因只有主界面能说清：打开关于页，用户在那里重试会看到报错
                     navigate(
@@ -3649,7 +3654,7 @@ pub fn handle_tray_menu_event(app: &tauri::AppHandle, event_id: &str) {
             });
         }
         "open_website" => {
-            if let Err(e) = crate::host_open::open_url(app, "https://ccswitch.io") {
+            if let Err(e) = crate::host_open::open_url(app, "https://github.com/lkun45598-lgtm/TokenVane") {
                 log::error!("打开官方网站失败: {e}");
             }
         }

@@ -18,11 +18,7 @@ import {
 import { clientLabel } from "../lib/remote-usage";
 import { ClientLogo } from "./client-logo";
 
-export function WorkspaceFilters({
-  machines,
-}: {
-  machines?: { key: string; label: string }[];
-}) {
+export function WorkspaceFilters() {
   const { i18n } = useTranslation(),
     zh = i18n.language.startsWith("zh");
   const text = (cn: string, en: string) => (zh ? cn : en);
@@ -35,47 +31,44 @@ export function WorkspaceFilters({
     if (active) setExpanded(true);
   }, [active]);
   const options = useMemo(() => {
+    if (!expanded) return [];
+    const paths = new Set<string>();
     const sources = new Map<string, string>();
-    for (const source of [
-      ...(data?.sources ?? []),
-      ...unique.records.map((row) => ({
-        id: row.sourceId,
-        label: row.sourceLabel,
-      })),
-    ]) {
-      const key = machineKey(source.id);
-      sources.set(key, key === "local" ? text("本机", "Local") : source.label);
+    const clients = new Set<string>(),
+      projects = new Set<string>(),
+      models = new Set<string>();
+    const addMachine = (id: string, label: string) => {
+      const key = machineKey(id);
+      sources.set(key, key === "local" ? text("本机", "Local") : label);
+    };
+    for (const source of data?.sources ?? [])
+      addMachine(source.id, source.label);
+    for (const row of unique.records) {
+      addMachine(row.sourceId, row.sourceLabel);
+      clients.add(row.client);
+      paths.add(row.project);
+      models.add(row.model);
     }
+    for (const path of paths) projects.add(projectKey(path));
     return [
-      [
-        "machine",
-        text("设备", "Machine"),
-        machines?.map((item) => [item.key, item.label]) ??
-          [...sources.entries()].sort(),
-      ],
+      ["machine", text("设备", "Machine"), [...sources.entries()].sort()],
       [
         "client",
         text("客户端", "Client"),
-        [...new Set(unique.records.map((row) => row.client))]
-          .sort()
-          .map((key) => [key, clientLabel(key)]),
+        [...clients].sort().map((key) => [key, clientLabel(key)]),
       ],
       [
         "project",
         text("项目", "Project"),
-        [...new Set(unique.records.map((row) => projectKey(row.project)))]
-          .sort()
-          .map((key) => [key, projectName(key)]),
+        [...projects].sort().map((key) => [key, projectName(key)]),
       ],
       [
         "model",
         text("模型", "Model"),
-        [...new Set(unique.records.map((row) => row.model))]
-          .sort()
-          .map((key) => [key, key]),
+        [...models].sort().map((key) => [key, key]),
       ],
     ] as ["machine" | "client" | "project" | "model", string, string[][]][];
-  }, [unique, data, machines, zh]);
+  }, [unique, data, zh, expanded]);
   return (
     <details
       open={expanded}
@@ -90,10 +83,14 @@ export function WorkspaceFilters({
           "筛选设备、客户端、项目或模型",
           "Filter devices, clients, projects or models",
         )}
-        <span className="ml-3 text-xs">
+        <span className="ml-3 break-all text-xs">
           {active
             ? text(`${active} 项筛选生效`, `${active} filters active`)
-            : text("当前为全部数据", "All data")}
+            : text("未设筛选", "No filters")}
+          {!expanded &&
+            scope.model &&
+            scope.model !== "all" &&
+            " · " + scope.model}
         </span>
       </summary>
       <div className="workspace-filters" data-testid="workspace-filters">

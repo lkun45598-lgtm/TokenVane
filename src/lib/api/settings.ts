@@ -83,25 +83,20 @@ export const settingsApi = {
     return await invoke("restart_app");
   },
 
-  async installUpdateAndRestart(): Promise<boolean> {
-    return await invoke("install_update_and_restart");
+  async installUpdateAndRestart(version: string): Promise<boolean> {
+    return await invoke("install_update_and_restart", { version });
   },
 
   async getAutoUpdateStatus(): Promise<AutoUpdateStatus> {
     return await invoke("get_auto_update_status");
   },
 
-  /** 立刻在后台检查并下载最新版本（打开自动更新开关时调用） */
-  async downloadAppUpdate(): Promise<ReadyUpdate | null> {
-    return await invoke("download_app_update");
+  async downloadAppUpdate(version: string): Promise<ReadyUpdate> {
+    return await invoke("download_app_update", { version });
   },
 
-  async checkUpdates(): Promise<void> {
-    await invoke("check_for_updates");
-  },
-
-  async openPortableUpdateDownload(version: string): Promise<void> {
-    await invoke("open_portable_update_download", { version });
+  async showUpdatePackage(): Promise<void> {
+    return await invoke("show_update_package");
   },
 
   async isPortable(): Promise<boolean> {

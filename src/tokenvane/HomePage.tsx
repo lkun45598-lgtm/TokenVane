@@ -5,6 +5,10 @@ import dayjs from "dayjs";
 import {
   ArrowRight,
   Database,
+  Layers3,
+  Coins,
+  DatabaseZap,
+  Boxes,
   House,
   RefreshCw,
 } from "lucide-react";
@@ -20,9 +24,10 @@ import type { GlobalPage } from "@/lib/navigation";
 import { useUsageWorkspace } from "./components/usage-workspace-context";
 import { EMPTY_SCOPE } from "./lib/usage-workspace";
 import { selectWorkspaceRows, workspaceTimeWindow } from "./lib/workspace-time";
-import { summarizeEstimate } from "./lib/unified-usage";
-import { formatCompactNumber, formatNumber } from "./lib/formatters";
-import { WorkspaceTrend, usd } from "./components/workspace-charts";
+import { ModelPreview } from "./components/model-usage";
+import { modelBreakdown, summarizeEstimate } from "./lib/unified-usage";
+import { formatCompactNumber, formatNumber, usd } from "./lib/formatters";
+import { WorkspaceTrend } from "./components/workspace-charts";
 import "./workspace.css";
 import { ClientLogo } from "./components/client-logo";
 import { HomeShortcutIcon } from "./components/home-shortcut-icon";
@@ -56,14 +61,16 @@ export default function HomePage({
   const [period, setPeriod] = useState<"day" | "week" | "month">("day");
   const zone =
     data?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const today = dayjs(now).tz(zone).format("YYYY-MM-DD");
+  const localDate = dayjs(now).tz(zone);
+  const today = localDate.format("YYYY-MM-DD");
+  const dayStart = localDate.startOf("day").valueOf();
   const window = useMemo(
-    () => workspaceTimeWindow(`${period}:${today}`, zone, now),
-    [period, today, zone, now],
+    () => workspaceTimeWindow(`${period}:${today}`, zone, dayStart),
+    [period, today, zone, dayStart],
   );
   const recent = useMemo(
-    () => workspaceTimeWindow("7", zone, now),
-    [zone, now],
+    () => workspaceTimeWindow("7", zone, dayStart),
+    [zone, dayStart],
   );
   const selected = useMemo(
     () => selectWorkspaceRows(unique.records, window),
@@ -73,6 +80,7 @@ export default function HomePage({
     () => summarizeEstimate(selected, overrides, prices),
     [selected, overrides, prices],
   );
+  const models = useMemo(() => modelBreakdown(summary.models), [summary]);
   const recentRows = useMemo(
     () => selectWorkspaceRows(unique.records, recent),
     [unique, recent],
@@ -93,6 +101,10 @@ export default function HomePage({
       provider: AUTH_SERVICES[index],
     })),
   );
+  const clients = useMemo(
+    () => new Set(selected.map((row) => row.client)).size,
+    [selected],
+  );
   const sources = useMemo(
     () => new Set(unique.records.map((row) => row.sourceId)).size,
     [unique],
@@ -101,6 +113,12 @@ export default function HomePage({
     setScope(EMPTY_SCOPE);
     setRange(`${period}:${today}`);
     setAnalysisTab(activity ? "activity" : "overview");
+    onOpenPage("analytics");
+  };
+  const openModels = (model?: string) => {
+    setScope({ ...EMPTY_SCOPE, model: model ?? "all" });
+    setRange(model ? period + ":" + today : "all");
+    setAnalysisTab(model ? "overview" : "models");
     onOpenPage("analytics");
   };
   const label = text(
@@ -119,7 +137,7 @@ export default function HomePage({
             onClick={() => void refresh()}
           >
             <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-            {text("刷新", "Refresh")}
+            {text("刷新数据", "Refresh")}
           </Button>
         }
       />
@@ -128,20 +146,18 @@ export default function HomePage({
         className="min-h-0 flex-1 overflow-y-auto scroll-stable"
       >
         <div
-          className="tokenvane-workspace home-workspace mx-auto w-full max-w-[1440px] space-y-6 p-6"
+          className="tokenvane-workspace home-workspace"
           data-testid="home-workspace"
         >
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="home-heading">
             <div>
-              <p className="mb-2 text-xs text-muted-foreground">
-                {dayjs(now)
-                  .tz(zone)
-                  .format(zh ? "YYYY年M月D日" : "MMM D, YYYY")}{" "}
-                · {text("全部设备", "All devices")}
+              <p className="text-xs text-muted-foreground">
+                {localDate.format(zh ? "YYYY年M月D日" : "MMM D, YYYY")} ·{" "}
+                {text("全部设备", "All devices")}
+                {data &&
+                  ` · ${text("更新于", "Updated")} ${dayjs(data.scannedAt).tz(zone).format("MM-DD HH:mm")}`}
               </p>
-              <h1 className="text-2xl font-semibold tracking-tight">
-                {text("用量与额度概览", "Usage & quota overview")}
-              </h1>
+              <h2>{text("用量概览", "Usage overview")}</h2>
             </div>
             <div
               className="workspace-segment"
@@ -215,7 +231,10 @@ export default function HomePage({
               ) : null}
               <div className="home-metrics" data-testid="home-metrics">
                 <section className="analytics-kpi">
-                  <p>{label} Token</p>
+                  <p>
+                    <Layers3 />
+                    {label} Token
+                  </p>
                   <strong
                     data-testid="home-tokens"
                     title={formatNumber(summary.totalTokens)}
@@ -229,6 +248,7 @@ export default function HomePage({
                 </section>
                 <section className="analytics-kpi">
                   <p>
+                    <Coins />
                     {label}
                     {text("估算费用", " estimated cost")}
                   </p>
@@ -252,107 +272,121 @@ export default function HomePage({
                         )}
                   </span>
                 </section>
+                <section className="analytics-kpi">
+                  <p>
+                    <DatabaseZap />
+                    {text("缓存命中率", "Cache hit rate")}
+                  </p>
+                  <strong>
+                    {summary.cacheHitRate === null
+                      ? "—"
+                      : (summary.cacheHitRate * 100).toFixed(1) + "%"}
+                  </strong>
+                  <span>
+                    {text("缓存读取", "Cache read")}{" "}
+                    {formatCompactNumber(summary.cachedInputTokens)} Token
+                  </span>
+                </section>
+                <section className="analytics-kpi">
+                  <p>
+                    <Boxes />
+                    {text("使用模型", "Models used")}
+                  </p>
+                  <strong>{data ? models.length : "—"}</strong>
+                  <span>
+                    {summary.sources.length} {text("个来源", "sources")} ·{" "}
+                    {clients} {text("个客户端", "clients")}
+                  </span>
+                </section>
               </div>
               <div className="home-content-grid">
-                <div className="home-trend-column">
-                  <WorkspaceTrend
-                    rows={recentRows}
-                    overrides={overrides}
-                    prices={prices}
-                    timeWindow={recent}
-                    compact
-                  />
+                <WorkspaceTrend
+                  rows={recentRows}
+                  overrides={overrides}
+                  prices={prices}
+                  timeWindow={recent}
+                  compact
+                />
+                <ModelPreview
+                  models={models}
+                  total={summary.totalTokens}
+                  onOpen={openModels}
+                />
+              </div>
+              <section className="workspace-panel home-accounts-panel flex min-w-0 flex-col p-5">
+                <div className="panel-heading">
+                  <h2>
+                    {text("账号额度", "Account quotas")}{" "}
+                    <span className="count-label">{accounts.length || ""}</span>
+                  </h2>
                   <button
-                    className="mt-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-                    onClick={() => analyze()}
-                  >
-                    {text("打开完整用量分析", "Open full usage analysis")}
-                    <ArrowRight className="size-3.5" />
-                  </button>
-                </div>
-                <section className="workspace-panel home-accounts-panel flex min-w-0 flex-col p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-sm font-semibold">
-                      {text("账号额度", "Account quotas")}
-                    </h2>
-                    {accounts.length ? (
-                      <span className="home-accounts-count">
-                        {accounts.length} {text("个账号", "accounts")}
-                      </span>
-                    ) : null}
-                  </div>
-                  {accounts.length ? (
-                    <div
-                      className="home-accounts-list"
-                      role="region"
-                      aria-label={text("账号额度列表", "Account quota list")}
-                      tabIndex={0}
-                    >
-                      {accounts.map((account) => (
-                        <article
-                          key={`${account.provider}:${account.id}`}
-                          className="home-account-card"
-                        >
-                          <div className="mb-3 flex min-w-0 items-center gap-2">
-                            <ClientLogo service={account.provider} size={20} />
-                            <p
-                              className="truncate text-sm"
-                              title={account.login}
-                            >
-                              {account.login}
-                            </p>
-                          </div>
-                          <div className="min-w-0">
-                            {account.provider === "codex_oauth" ? (
-                              <CodexOauthAccountQuota
-                                variant="overview"
-                                accountId={account.id}
-                                login={account.login}
-                              />
-                            ) : account.provider === "claude_official" ? (
-                              <ClaudeAccountQuota
-                                variant="overview"
-                                accountId={account.id}
-                                login={account.login}
-                              />
-                            ) : (
-                              <AgyAccountQuota
-                                variant="overview"
-                                accountId={account.id}
-                                login={account.login}
-                                isCurrent={account.is_default}
-                              />
-                            )}
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="my-auto py-6">
-                      <p className="text-sm text-muted-foreground">
-                        {text(
-                          "连接账号后查看订阅剩余额度。",
-                          "Connect an account to see its remaining subscription quota.",
-                        )}
-                      </p>
-                      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                        {text(
-                          "用量日志不会推算订阅余量；已有日志可直接统计。",
-                          "Usage logs work independently and do not determine subscription limits.",
-                        )}
-                      </p>
-                    </div>
-                  )}
-                  <Button
-                    variant="secondary"
-                    className="home-accounts-manage"
+                    className="workspace-link"
                     onClick={() => onOpenPage("auth")}
                   >
                     {text("管理账号与额度", "Manage accounts & quotas")}
-                    <ArrowRight className="size-4" />
-                  </Button>
-                </section>
-              </div>
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
+                {accounts.length ? (
+                  <div
+                    className="home-accounts-list"
+                    role="region"
+                    aria-label={text("账号额度列表", "Account quota list")}
+                    tabIndex={0}
+                  >
+                    {accounts.map((account) => (
+                      <article
+                        key={`${account.provider}:${account.id}`}
+                        className="home-account-card"
+                      >
+                        <div className="mb-3 flex min-w-0 items-center gap-2">
+                          <ClientLogo service={account.provider} size={20} />
+                          <p className="truncate text-sm" title={account.login}>
+                            {account.login}
+                          </p>
+                        </div>
+                        <div className="min-w-0">
+                          {account.provider === "codex_oauth" ? (
+                            <CodexOauthAccountQuota
+                              variant="overview"
+                              accountId={account.id}
+                              login={account.login}
+                            />
+                          ) : account.provider === "claude_official" ? (
+                            <ClaudeAccountQuota
+                              variant="overview"
+                              accountId={account.id}
+                              login={account.login}
+                            />
+                          ) : (
+                            <AgyAccountQuota
+                              variant="overview"
+                              accountId={account.id}
+                              login={account.login}
+                              isCurrent={account.is_default}
+                            />
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <p className="text-sm text-muted-foreground">
+                      {text(
+                        "连接账号后查看订阅剩余额度。",
+                        "Connect an account to see its remaining subscription quota.",
+                      )}
+                    </p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {text(
+                        "已有日志仍可直接统计。",
+                        "Usage logs work independently and do not determine subscription limits.",
+                      )}
+                    </p>
+                  </div>
+                )}
+              </section>
               <div className="home-shortcuts">
                 <button
                   onClick={() => analyze(true)}
@@ -408,15 +442,6 @@ export default function HomePage({
                   <ArrowRight className="size-3.5" />
                 </button>
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {text(
-                  "Token 来自已采集日志，费用按模型单价估算，额度由账号服务返回；三者分别展示。",
-                  "Tokens come from collected logs, costs use model rates, and quotas come from account services.",
-                )}
-                {data
-                  ? ` · ${text("更新于", "Updated")} ${dayjs(data.scannedAt).format("MM-DD HH:mm")}`
-                  : ""}
-              </p>
             </>
           )}
         </div>

@@ -34,7 +34,8 @@ with tempfile.TemporaryDirectory(prefix="tokenvane-release-") as directory:
     }))
     environment = {**os.environ, "HOME": str(home), "CC_SWITCH_TEST_HOME": str(home),
                    "CODEX_USAGE_TEST_DATA_DIR": str(home / ".tokenvane/usage"),
-                   "CODEX_HOME": str(home / ".codex"), "CLAUDE_CONFIG_DIR": str(home / ".claude")}
+                   "CODEX_HOME": str(home / ".codex"), "CLAUDE_CONFIG_DIR": str(home / ".claude"),
+                   "DSH_HOME": str(home / ".dsh")}
     log = output.parent / "packaged-app-smoke.log"
     with log.open("wb") as stream:
         process = subprocess.Popen([str(binary)], env=environment, stdout=stream, stderr=stream)
@@ -42,6 +43,11 @@ with tempfile.TemporaryDirectory(prefix="tokenvane-release-") as directory:
             time.sleep(8)
             assert process.poll() is None, "The packaged application exited during startup"
             assert any((home / ".tokenvane").glob("*.db")), "Isolated application storage was not initialized"
+            # This profile is empty. Discovery must not import the user's local sessions.
+            for client in ("local", "claude", "deepseek"):
+                cache = home / ".tokenvane/usage" / f"estimate-{client}-v1.json"
+                if cache.exists():
+                    assert not json.loads(cache.read_text())["files"], f"Unexpected {client} records"
             screenshot = output.parent / "packaged-app-smoke.png"
             subprocess.run(["screencapture", "-x", str(screenshot)], check=False)
         finally:

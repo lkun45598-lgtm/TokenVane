@@ -41,7 +41,7 @@ describe("TrayPanel backgrounds stay scoped to each platform", () => {
   it.each([false, true])("keeps Windows cards opaque (dark=%s)", (dark) => {
     const style = cardFor("windows", dark);
     expect(style.backgroundColor).toBe(
-      dark ? "rgb(36, 36, 40)" : "rgb(235, 235, 237)",
+      dark ? "rgb(36, 36, 40)" : "rgb(255, 255, 255)",
     );
     expect(getComputedStyle(root).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
@@ -51,7 +51,7 @@ describe("TrayPanel backgrounds stay scoped to each platform", () => {
     (dark) => {
       const style = cardFor("linux", dark);
       expect(style.backgroundColor).toBe(
-        dark ? "rgb(36, 36, 40)" : "rgb(235, 235, 237)",
+        dark ? "rgb(36, 36, 40)" : "rgb(255, 255, 255)",
       );
       expect(getComputedStyle(canvas).backgroundColor).toBe(
         style.backgroundColor,
@@ -59,12 +59,20 @@ describe("TrayPanel backgrounds stay scoped to each platform", () => {
     },
   );
 
+  it("uses white on macOS when native glass is unavailable", () => {
+    cardFor("macos", false);
+    root.dataset.glass = "frosted";
+    const style = getComputedStyle(canvas.firstElementChild!);
+    expect(style.backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(style.backgroundImage).not.toContain("gradient");
+  });
+
   it.each([false, true])(
-    "preserves the macOS overlay on native glass (dark=%s)",
+    "keeps the macOS card white in light mode and translucent in dark mode (dark=%s)",
     (dark) => {
       const style = cardFor("macos", dark);
       expect(style.backgroundColor).toBe(
-        dark ? "rgba(30, 30, 33, 0.62)" : "rgba(246, 246, 248, 0.72)",
+        dark ? "rgba(30, 30, 33, 0.62)" : "rgb(255, 255, 255)",
       );
       expect(style.boxShadow).toContain("0 6px 16px");
       expect(getComputedStyle(root).backgroundColor).toBe("rgba(0, 0, 0, 0)");

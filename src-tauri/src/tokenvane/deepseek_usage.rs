@@ -13,7 +13,7 @@ struct CachedFile { fingerprint: (u64, u128), records: Vec<UsageRecord>, warning
 pub(crate) fn home() -> PathBuf {
     #[cfg(feature = "e2e")]
     if let Some(path) = std::env::var_os("CODEX_USAGE_DEEPSEEK_TEST_ROOT") { return crate::tokenvane::workspace_sources::path("deepseek",path.into()); }
-    crate::tokenvane::workspace_sources::path("deepseek",std::env::var_os("DSH_HOME").map(PathBuf::from).unwrap_or_else(||dirs::home_dir().unwrap_or_default().join(".dsh")))
+    crate::tokenvane::workspace_sources::path("deepseek",std::env::var_os("DSH_HOME").map(PathBuf::from).unwrap_or_else(||crate::config::get_home_dir().join(".dsh")))
 }
 
 fn open(path: &Path) -> Result<Box<dyn BufRead>, String> {

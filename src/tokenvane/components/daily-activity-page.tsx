@@ -37,8 +37,7 @@ import {
   type ActivityDay,
 } from "../lib/daily-activity";
 import { scopeRows } from "../lib/usage-workspace";
-import { formatCompactNumber, formatNumber } from "../lib/formatters";
-import { usd } from "./workspace-charts";
+import { formatCompactNumber, formatNumber, usd } from "../lib/formatters";
 
 export function DailyActivityPage({
   onDay,

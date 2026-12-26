@@ -115,7 +115,9 @@ async function bootstrap() {
         <React.StrictMode>
           <FrontendErrorBoundary>
             <ThemeProvider defaultTheme="system" storageKey="cc-switch-theme">
-              <DatabaseUpgrade payload={initError} />
+              <UpdateProvider>
+                <DatabaseUpgrade payload={initError} />
+              </UpdateProvider>
               <Toaster />
             </ThemeProvider>
           </FrontendErrorBoundary>

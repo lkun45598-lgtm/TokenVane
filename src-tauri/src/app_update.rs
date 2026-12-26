@@ -1,266 +1,375 @@
-//! 应用自动更新：开关打开后在后台下载新版本，装不装由用户确认。
-//!
-//! 下载好的安装包放在进程级缓存里，不放在前端：轻量模式会销毁主窗口，React 状态跟着没了，
-//! 后台下好的包不能跟着丢。主窗口重建后用 [`status`] 取回「已下载、待安装」。
-//!
-//! 只缓存在内存里（十几 MB），不落盘：落盘的包下次启动要重新验签、还要处理残留，换来的只是
-//! 退出后不用再下一次，不值。
+//! TokenVane stable releases. The renderer never supplies a URL, hash or install path.
+mod install;
+#[cfg(test)]
+mod tokenvane_tests;
 
 use crate::sync_utils::MutexExt;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
-use std::time::Duration;
-
-use serde::Serialize;
+use anyhow::{ensure, Context, Result};
+use semver::Version;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    io::Write,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicU8, Ordering},
+        Mutex,
+    },
+    time::Duration,
+};
 use tauri::{AppHandle, Emitter};
-use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
-/// 待安装的版本变了就发给前端：载荷是 `Option<ReadyUpdate>`，`null` 表示缓存作废了
-/// （版本被撤回），提示要收起。
-pub const UPDATE_READY_EVENT: &str = "app-update-ready";
+const REPO: &str = "lkun45598-lgtm/TokenVane";
+const MAX_PACKAGE: u64 = 160 * 1024 * 1024;
+const READY_EVENT: &str = "app-update-ready";
+const DOWNLOADING: u8 = 1;
+const INSTALLING: u8 = 2;
+const CHECKING: u8 = 3;
+static BUSY: AtomicU8 = AtomicU8::new(0);
+static PENDING: Mutex<Option<Package>> = Mutex::new(None);
 
-/// 启动后第一次检查的延迟：避开启动时的接管、导入等重活。
-const FIRST_CHECK_DELAY: Duration = Duration::from_secs(60);
-/// CC Switch 常驻托盘，一挂就是几天；只在启动时查一次，这个开关就形同虚设。
-const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-
-struct PendingUpdate {
-    update: Update,
-    bytes: Vec<u8>,
+#[derive(Deserialize)]
+struct Release {
+    tag_name: String,
+    draft: bool,
+    prerelease: bool,
+    body: Option<String>,
+    assets: Vec<Asset>,
 }
-
-static PENDING: Mutex<Option<PendingUpdate>> = Mutex::new(None);
-static DOWNLOADING: AtomicBool = AtomicBool::new(false);
-/// 弹窗、关于页、托盘三个入口共用：同一时间只能有一次安装（安装会替换应用、做退出清理）。
-static INSTALLING: AtomicBool = AtomicBool::new(false);
-
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Deserialize)]
+struct Asset {
+    name: String,
+    state: String,
+    size: u64,
+    digest: Option<String>,
+    browser_download_url: String,
+}
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadyUpdate {
     pub version: String,
-    pub notes: Option<String>,
+    notes: String,
+    name: String,
+    size: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Clone)]
+struct Package {
+    info: ReadyUpdate,
+    sha256: String,
+}
+impl Package {
+    fn url(&self) -> String {
+        format!(
+            "https://github.com/{REPO}/releases/download/v{}/{}",
+            self.info.version, self.info.name
+        )
+    }
+    fn path(&self) -> PathBuf {
+        crate::config::get_app_config_dir()
+            .join("updates")
+            .join(&self.info.name)
+    }
+    fn matches(&self, other: &Self) -> bool {
+        self.info.version == other.info.version
+            && self.sha256 == other.sha256
+            && self.info.size == other.info.size
+    }
+    fn verify(&self, bytes: &[u8]) -> Result<()> {
+        ensure!(
+            bytes.len() as u64 == self.info.size
+                && format!("{:x}", Sha256::digest(bytes)) == self.sha256,
+            "SHA-256 校验失败，请重新下载。"
+        );
+        Ok(())
+    }
+    fn verified_bytes(&self) -> Result<Vec<u8>> {
+        let path = self.path();
+        let meta = fs::symlink_metadata(&path)?;
+        ensure!(
+            meta.is_file() && meta.len() == self.info.size,
+            "更新包大小异常，请重新下载。"
+        );
+        let bytes = fs::read(path)?;
+        self.verify(&bytes)?;
+        Ok(bytes)
+    }
+}
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AutoUpdateStatus {
-    /// 这台机器能不能自动安装（便携版、Linux 非 AppImage 不行）。
-    pub supported: bool,
-    /// 自动下载开关（设备级）。前端查到新版本时据此立刻触发下载，不用等后台循环。
-    pub enabled: bool,
-    pub downloading: bool,
-    /// 已下载、待安装的版本。开关关着时不报（关掉即视为不要了）。
-    pub ready: Option<ReadyUpdate>,
-    /// 有应用在用路由服务：重启会切断进行中的请求，安装提示里要写明。
-    pub routing_in_use: bool,
+    supported: bool,
+    downloading: bool,
+    ready: Option<ReadyUpdate>,
+    routing_in_use: bool,
 }
 
-/// 便携版：可执行文件旁边有 `portable.ini`。便携版没有安装器，只能去下载页手动换。
+fn platform(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
+        ("windows", "x86_64") => Some("Windows-x64"),
+        ("macos", "aarch64") => Some("macOS-arm64"),
+        ("macos", "x86_64") => Some("macOS-x64"),
+        _ => None,
+    }
+}
+fn target() -> Option<&'static str> {
+    platform(std::env::consts::OS, std::env::consts::ARCH)
+}
 pub fn is_portable() -> bool {
     std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join("portable.ini").is_file()))
+        .and_then(|p| p.parent().map(|d| d.join("portable.ini").is_file()))
         .unwrap_or(false)
 }
-
-/// Tauri updater 在 Linux 上只会替换 AppImage；deb / rpm 装的版本由系统包管理器管。
-#[cfg(target_os = "linux")]
-fn platform_supports_self_install() -> bool {
-    std::env::var_os("APPIMAGE").is_some()
-}
-
-#[cfg(not(target_os = "linux"))]
-fn platform_supports_self_install() -> bool {
-    true
-}
-
-pub fn auto_install_supported() -> bool {
-    false // TokenVane uses its own release channel.
-}
-
-fn enabled() -> bool {
-    false // Upstream installers do not contain the TokenVane integration.
-}
-
-fn pending_guard() -> std::sync::MutexGuard<'static, Option<PendingUpdate>> {
-    PENDING.lock_recover()
-}
-
-/// 已下载、待安装的版本；开关关着时视为没有。
 pub fn ready() -> Option<ReadyUpdate> {
-    if !enabled() {
-        return None;
-    }
-    pending_guard().as_ref().map(|pending| ReadyUpdate {
-        version: pending.update.version.clone(),
-        notes: pending.update.body.clone(),
-    })
+    PENDING.lock_recover().as_ref().map(|p| p.info.clone())
 }
-
 pub fn status(routing_in_use: bool) -> AutoUpdateStatus {
     AutoUpdateStatus {
-        supported: auto_install_supported(),
-        enabled: enabled(),
-        downloading: DOWNLOADING.load(Ordering::SeqCst),
+        supported: target().is_some(),
+        downloading: BUSY.load(Ordering::Acquire) == DOWNLOADING,
         ready: ready(),
         routing_in_use,
     }
 }
-
-/// 缓存里这个版本的安装包（复制一份）。不从缓存取走：安装失败时还能再装，离线也能重试；
-/// 安装成功进程就退出了，缓存不用清。
-pub fn pending_bytes_for(version: &str) -> Option<Vec<u8>> {
-    pending_guard()
-        .as_ref()
-        .filter(|pending| pending.update.version == version)
-        .map(|pending| pending.bytes.clone())
-}
-
-/// 离线时的退路：检查不了更新，就装已经下好的那个版本（同样只复制、不取走）。
-pub fn any_pending() -> Option<(Update, Vec<u8>)> {
-    pending_guard()
-        .as_ref()
-        .map(|pending| (pending.update.clone(), pending.bytes.clone()))
-}
-
-/// 缓存作废（服务器上已经没有这个版本了）：清掉，并让前端提示和托盘入口一起收起。
-pub fn discard_pending(app: &AppHandle) {
-    if pending_guard().take().is_some() {
-        log::info!("已下载的应用更新不再可用，已丢弃");
-        let _ = app.emit(UPDATE_READY_EVENT, None::<ReadyUpdate>);
-        crate::tray::refresh_tray_menu(app);
-    }
-}
-
-/// 安装期间持有；安装失败返回时随 drop 释放，成功时进程直接退出 / 重启。
-pub struct InstallGuard;
-
-impl Drop for InstallGuard {
-    fn drop(&mut self) {
-        INSTALLING.store(false, Ordering::SeqCst);
-    }
-}
-
-pub fn is_installing() -> bool {
-    INSTALLING.load(Ordering::SeqCst)
-}
-
-/// 拿到安装权；已经有一次安装在跑就返回 `None`。
-pub fn begin_install() -> Option<InstallGuard> {
-    // 不能写 `then_some(InstallGuard)`：守卫会先构造出来，拿不到安装权时随即 drop，
-    // 反而把别人持有的锁清掉。
-    if INSTALLING.swap(true, Ordering::SeqCst) {
-        None
-    } else {
-        Some(InstallGuard)
-    }
-}
-
-pub fn build_updater(app: &AppHandle) -> Result<Updater, String> {
-    let builder = app.updater_builder();
-    // Windows 上 updater 以 `msiexec /passive /promptrestart` 安装 MSI。passive 没有模态框、
-    // 未指定重启选项时，安装目录里有文件被占用，Windows Installer 会不经确认直接重启系统
-    // （#8534）。`/promptrestart` 只对应 REBOOTPROMPT，挡不住这一点，因此显式追加
-    // REBOOT=ReallySuppress（即 `/norestart`）。旧版本的 updater 不带这个参数，
-    // 由 MSI 模板自身的 REBOOT 属性兜底。
-    #[cfg(target_os = "windows")]
-    let builder = builder.installer_arg("REBOOT=ReallySuppress");
-    builder
-        .build()
-        .map_err(|e| format!("初始化更新器失败: {e}"))
-}
-
-struct DownloadingFlag;
-
-impl Drop for DownloadingFlag {
-    fn drop(&mut self) {
-        DOWNLOADING.store(false, Ordering::SeqCst);
-    }
-}
-
-/// 检查并下载最新版本，放进缓存，然后通知前端和托盘。已经下好同一版本就直接返回。
-/// 同时只跑一份：正在下载时再调用，返回当前缓存（可能为空）。
-pub async fn download_latest(app: &AppHandle) -> Result<Option<ReadyUpdate>, String> {
-    if DOWNLOADING.swap(true, Ordering::SeqCst) {
-        return Ok(ready());
-    }
-    let _flag = DownloadingFlag;
-
-    let Some(update) = build_updater(app)?
-        .check()
-        .await
-        .map_err(|e| format!("检查更新失败: {e}"))?
-    else {
-        // 已是最新（或缓存的版本被撤回了）：缓存的包不能再装。
-        discard_pending(app);
-        return Ok(None);
-    };
-
-    let cached_same_version = pending_guard()
-        .as_ref()
-        .is_some_and(|pending| pending.update.version == update.version);
-    if cached_same_version {
-        return Ok(ready());
-    }
-
-    log::info!("后台下载应用更新: {}", update.version);
-    // download() 内部会校验签名，拿到字节即说明包可信。
-    let bytes = update
-        .download(|_, _| {}, || {})
-        .await
-        .map_err(|e| format!("下载更新失败: {e}"))?;
-    log::info!("应用更新已下载，等待用户确认安装: {}", update.version);
-
-    let ready_update = ReadyUpdate {
-        version: update.version.clone(),
-        notes: update.body.clone(),
-    };
-    *pending_guard() = Some(PendingUpdate { update, bytes });
-
-    let _ = app.emit(UPDATE_READY_EVENT, Some(&ready_update));
+fn publish(app: &AppHandle, value: Option<Package>) {
+    let info = value.as_ref().map(|p| p.info.clone());
+    *PENDING.lock_recover() = value;
+    let _ = app.emit(READY_EVENT, info);
     crate::tray::refresh_tray_menu(app);
-    Ok(Some(ready_update))
 }
-
-/// 开关打开时，启动一分钟后检查一次，之后每 6 小时一次。
-///
-/// 开发构建不跑：dev 和正式版共用 `~/.tokenvane/settings.json`，开着开关的话每次 `pnpm dev`
-/// 都会下一遍正式安装包，而 dev 二进制根本装不了。需要时在关于页手动触发。
-pub fn spawn_background_loop(app: AppHandle) {
-    if cfg!(debug_assertions) {
-        return;
-    }
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(FIRST_CHECK_DELAY).await;
-        loop {
-            if enabled() && auto_install_supported() {
-                if let Err(e) = download_latest(&app).await {
-                    log::warn!("自动更新下载失败: {e}");
-                }
-            }
-            tokio::time::sleep(CHECK_INTERVAL).await;
-        }
-    });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_one_install_runs_at_a_time_and_failure_releases_it() {
-        let first = begin_install().expect("first install gets the slot");
-        assert!(is_installing());
-        assert!(begin_install().is_none(), "second entry point is refused");
-        // 被拒的那次不能顺手把锁放掉，第三个入口照样要被拒
-        assert!(is_installing());
-        assert!(
-            begin_install().is_none(),
-            "third entry point is refused too"
+struct Operation;
+impl Operation {
+    fn begin(kind: u8) -> Result<Self> {
+        ensure!(
+            BUSY.compare_exchange(0, kind, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok(),
+            "正在处理另一个更新操作。"
         );
-        drop(first); // 安装失败返回
-        assert!(!is_installing());
-        let again = begin_install();
-        assert!(again.is_some());
+        Ok(Self)
     }
+}
+impl Drop for Operation {
+    fn drop(&mut self) {
+        BUSY.store(0, Ordering::Release);
+    }
+}
+pub fn is_installing() -> bool {
+    BUSY.load(Ordering::Acquire) == INSTALLING
+}
+
+fn select(release: Release, current: &Version, platform: &str) -> Result<Option<Package>> {
+    if release.draft || release.prerelease {
+        return Ok(None);
+    }
+    let version = release.tag_name.strip_prefix('v').context("发布标签无效")?;
+    let next = Version::parse(version).context("版本号无效")?;
+    if !next.pre.is_empty() || !next.build.is_empty() || next <= *current {
+        return Ok(None);
+    }
+    let name = format!("TokenVane-{version}-{platform}.zip");
+    let mut matches = release
+        .assets
+        .into_iter()
+        .filter(|a| a.name == name && a.state == "uploaded");
+    let asset = matches
+        .next()
+        .context("该版本暂时没有本机安装包，请稍后再试。")?;
+    ensure!(
+        matches.next().is_none() && (1..=MAX_PACKAGE).contains(&asset.size),
+        "安装包信息异常。"
+    );
+    let hash = asset
+        .digest
+        .as_deref()
+        .and_then(|s| s.strip_prefix("sha256:"))
+        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .context("发布包缺少 SHA-256，无法自动安装。")?;
+    let info = ReadyUpdate {
+        version: version.into(),
+        name,
+        size: asset.size,
+        notes: release
+            .body
+            .unwrap_or_default()
+            .chars()
+            .take(3000)
+            .collect(),
+    };
+    let package = Package {
+        info,
+        sha256: hash.to_ascii_lowercase(),
+    };
+    ensure!(
+        package.url() == asset.browser_download_url,
+        "安装包来源不匹配。"
+    );
+    Ok(Some(package))
+}
+fn client() -> Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .https_only(true)
+        .connect_timeout(Duration::from_secs(12))
+        .user_agent("TokenVane-Desktop")
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let url = attempt.url();
+            if attempt.previous().len() < 5
+                && url.scheme() == "https"
+                && matches!(
+                    url.host_str(),
+                    Some(
+                        "release-assets.githubusercontent.com"
+                            | "objects.githubusercontent.com"
+                            | "github.com"
+                    )
+                )
+            {
+                attempt.follow()
+            } else {
+                attempt.error("unexpected release redirect")
+            }
+        }))
+        .build()?)
+}
+async fn latest(app: &AppHandle) -> Result<Option<Package>> {
+    let platform = target().context("暂不支持此平台自动更新。")?;
+    let mut result = client()?
+        .get(format!(
+            "https://api.github.com/repos/{REPO}/releases/latest"
+        ))
+        .header("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(25))
+        .send()
+        .await?
+        .error_for_status()?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = result.chunk().await? {
+        ensure!(bytes.len() + chunk.len() <= 1024 * 1024, "发布信息过大。");
+        bytes.extend_from_slice(&chunk);
+    }
+    select(
+        serde_json::from_slice(&bytes)?,
+        &app.package_info().version,
+        platform,
+    )
+}
+fn error_text(error: anyhow::Error) -> String {
+    // Do not include a temporary GitHub CDN URL or its query string in errors.
+    if let Some(e) = error.downcast_ref::<reqwest::Error>() {
+        return match e.status() {
+            Some(code) => format!("GitHub 返回 {code}，请稍后重试。"),
+            None => "无法连接 GitHub，请检查网络后重试。".into(),
+        };
+    }
+    format!("{error:#}")
+}
+
+#[tauri::command]
+pub async fn check_tokenvane_release(app: AppHandle) -> Result<Option<ReadyUpdate>, String> {
+    let _guard = Operation::begin(CHECKING).map_err(error_text)?;
+    let release = latest(&app).await.map_err(error_text)?;
+    // A previous run may have downloaded the ZIP. Only restore its install action
+    // after checking today's release metadata and hashing the file again.
+    let candidate = release.clone();
+    let cached = tauri::async_runtime::spawn_blocking(move || {
+        candidate.filter(|pkg| pkg.path().is_file() && pkg.verified_bytes().is_ok())
+    })
+    .await
+    .map_err(|err| err.to_string())?;
+    if cached.is_some() || ready().is_some() {
+        publish(&app, cached);
+    }
+    Ok(release.map(|p| p.info))
+}
+
+#[tauri::command]
+pub fn show_update_package(app: AppHandle) -> Result<(), String> {
+    let dir = crate::config::get_app_config_dir().join("updates");
+    if !dir.is_dir() {
+        return Err("没有已下载的安装包".into());
+    }
+    crate::host_open::open_path(&app, &dir)
+}
+
+async fn download(app: &AppHandle, package: &Package) -> Result<()> {
+    let path = package.path();
+    let dir = path.parent().context("更新目录不可用")?;
+    fs::create_dir_all(dir)?;
+    if path.exists() && package.verified_bytes().is_ok() {
+        return Ok(());
+    }
+    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+    let mut response = client()?
+        .get(package.url())
+        .timeout(Duration::from_secs(300))
+        .send()
+        .await?
+        .error_for_status()?;
+    let mut total = 0u64;
+    let mut progress = 0;
+    let mut hash = Sha256::new();
+    while let Some(chunk) = response.chunk().await? {
+        total += chunk.len() as u64;
+        ensure!(total <= package.info.size, "安装包超过公布大小。");
+        hash.update(&chunk);
+        temp.write_all(&chunk)?;
+        if total - progress >= 256 * 1024 || total == package.info.size {
+            progress = total;
+            let _ = app.emit(
+                "update-download-progress",
+                serde_json::json!({"downloaded":total,"total":package.info.size}),
+            );
+        }
+    }
+    ensure!(
+        total == package.info.size && format!("{:x}", hash.finalize()) == package.sha256,
+        "下载未完成或 SHA-256 校验失败。"
+    );
+    temp.as_file().sync_all()?;
+    temp.persist(&path).map_err(|err| err.error)?;
+    Ok(())
+}
+
+pub async fn download_latest(app: &AppHandle, version: &str) -> Result<ReadyUpdate, String> {
+    let _guard = Operation::begin(DOWNLOADING).map_err(error_text)?;
+    let package = latest(app)
+        .await
+        .map_err(error_text)?
+        .filter(|p| p.info.version == version)
+        .ok_or("版本已变更或已撤回，请重新检查。")?;
+    download(app, &package).await.map_err(error_text)?;
+    let info = package.info.clone();
+    publish(app, Some(package));
+    Ok(info)
+}
+
+pub async fn install_ready(app: AppHandle, version: &str) -> Result<bool, String> {
+    let _guard = Operation::begin(INSTALLING).map_err(error_text)?;
+    let selected = PENDING
+        .lock_recover()
+        .clone()
+        .filter(|p| p.info.version == version)
+        .ok_or("请先下载并校验此版本。")?;
+    if !latest(&app)
+        .await
+        .map_err(error_text)?
+        .is_some_and(|p| p.matches(&selected))
+    {
+        publish(&app, None);
+        return Ok(false);
+    }
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let bytes = selected.verified_bytes().context("请重新下载更新包")?;
+        install::replace(&selected.info, &bytes)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if let Err(error) = result {
+        publish(&app, None);
+        return Err(error_text(error));
+    }
+    crate::save_window_state_before_exit(&app);
+    crate::cleanup_before_exit(&app).await;
+    crate::restart_process(&app)
 }

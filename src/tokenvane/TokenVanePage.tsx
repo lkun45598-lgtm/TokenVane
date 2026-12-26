@@ -65,7 +65,7 @@ export default function TokenVanePage({
         }
       />
       {page === "analytics" ? (
-        <div className="shrink-0 px-6 pt-2">
+        <div className="analysis-tabs shrink-0 px-6 pt-2">
           <PageTabs
             aria-label={zh ? "分析视图" : "Analysis views"}
             value={analysisTab}
@@ -75,6 +75,7 @@ export default function TokenVanePage({
                 value: "overview",
                 label: zh ? "趋势与明细" : "Trends & details",
               },
+              { value: "models", label: zh ? "模型用量" : "Models" },
               { value: "activity", label: zh ? "每日活动" : "Daily activity" },
             ]}
           />
@@ -83,6 +84,7 @@ export default function TokenVanePage({
       <main
         id="main-content"
         className="min-h-0 flex-1 overflow-y-auto scroll-stable"
+        key={page === "analytics" ? analysisTab : page}
         data-testid="tokenvane-workspace"
       >
         <div className="tokenvane-workspace mx-auto w-full max-w-[1600px] p-6">
@@ -95,7 +97,13 @@ export default function TokenVanePage({
             />
           ) : (
             <EstimatePage
-              mode={page === "analytics" ? "overview" : page}
+              mode={
+                page === "analytics"
+                  ? analysisTab === "models"
+                    ? "models"
+                    : "overview"
+                  : page
+              }
               onNavigate={(view) =>
                 onOpenPage(
                   view === "accounts"

@@ -6,86 +6,83 @@
   /* shadcn 组件用的 HSL token（可以带 /50 这类透明度），取值对齐 v7 设计稿的 tokens.css */
   :root {
     --background: 0 0% 100%;
-    --foreground: 240 5.9% 10%;
+    --foreground: 208 33% 14%;
     --card: 0 0% 100%;
-    --card-foreground: 240 5.9% 10%;
+    --card-foreground: 208 33% 14%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 5.9% 10%;
+    --popover-foreground: 208 33% 14%;
 
-    /* v7：主操作色和 --action-bg 一致（黑白），不再是蓝色 */
-    --primary: 240 5.9% 10%;
+    --primary: 208 33% 14%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 10.3% 94.3%;
-    --secondary-foreground: 240 5.9% 10%;
+    --secondary: 204 21% 94%;
+    --secondary-foreground: 208 33% 14%;
 
-    --muted: 240 10.3% 94.3%;
-    --muted-foreground: 240 4.3% 41.4%;
-    --accent: 240 10.3% 94.3%;
-    --accent-foreground: 240 5.9% 10%;
+    --muted: 204 21% 94%;
+    --muted-foreground: 210 13% 40%;
+    --accent: 204 21% 94%;
+    --accent-foreground: 208 33% 14%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 240 10.2% 90.4%;
-    --input: 240 10.2% 90.4%;
-    /* 焦点环 = 主题色 #F97316（docs/design-system.html） */
-    --ring: 24.6 95% 53.1%;
+    --border: 207 20% 88%;
+    --input: 207 20% 88%;
+    --ring: 172 77% 34%;
 
     --radius: 0.5rem;
   }
 
   .dark {
-    --background: 240 3.4% 11.4%;
-    /* 文字色与下方 --text-1 一致（#e4e4e7）：纯白主文字铺满整屏时刺眼 */
-    --foreground: 240 5.9% 90%;
-    --card: 240 5.2% 19%;
-    --card-foreground: 240 5.9% 90%;
-    --popover: 240 5.2% 19%;
-    --popover-foreground: 240 5.9% 90%;
+    --background: 210 22% 10%;
+    /* 文字色与下方 --text-1 一致（#e5edf3）：纯白主文字铺满整屏时刺眼 */
+    --foreground: 205 20% 92%;
+    --card: 209 20% 15%;
+    --card-foreground: 205 20% 92%;
+    --popover: 209 20% 15%;
+    --popover-foreground: 205 20% 92%;
 
     --primary: 240 4.8% 95.9%;
-    --primary-foreground: 240 5.9% 10%;
+    --primary-foreground: 208 33% 14%;
 
-    --secondary: 240 5% 15.7%;
-    --secondary-foreground: 240 5.9% 90%;
+    --secondary: 210 18% 16%;
+    --secondary-foreground: 205 20% 92%;
 
-    --muted: 240 5% 15.7%;
-    --muted-foreground: 240 5.4% 68.6%;
-    --accent: 240 5% 15.7%;
-    --accent-foreground: 240 5.9% 90%;
+    --muted: 210 18% 16%;
+    --muted-foreground: 208 14% 70%;
+    --accent: 210 18% 16%;
+    --accent-foreground: 205 20% 92%;
 
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 240 5.3% 25.7%;
-    --input: 240 5.3% 25.7%;
+    --border: 210 15% 24%;
+    --input: 210 15% 24%;
     /* 深色下焦点色压低饱和度和亮度（约 #d8783a），亮橙描边在深底上太刺眼 */
-    --ring: 24 66% 54%;
+    --ring: 169 64% 61%;
   }
 
-  /* v7 设计 token（docs/research/2026-09-30-ui-design-v7/project/tokens.css）。
-     --border / --ring 沿用上面的 HSL 版本，其余照设计稿的名字。
-     --action-* 是实心按钮、开关的开、勾选框的操作色；主题色 #F97316 只覆盖这一组和 --ring。
-     --action-text：橙色当文字用（链接）时用深一档，保证对比度。 */
+  /* Shared desktop surface, typography and interaction colors. */
   :root {
     --bg-app: #ffffff;
-    --bg-sidebar: #f5f5f7;
-    --bg-subtle: #efeff2;
-    --bg-selected: #e4e4ea;
-    --bg-card: #ffffff;
-    --border-strong: #cfcfd6;
-    --text-1: #18181b;
-    --text-2: #52525b;
-    --text-3: #65656e;
-    --action-bg: #f97316;
+    --canvas: var(--bg-app);
+    --bg-sidebar: var(--bg-app);
+    --bg-highlight: #f8fafb;
+    --bg-subtle: #eef3f5;
+    --bg-selected: #def2ed;
+    --bg-card: var(--bg-app);
+    --border-strong: #c5d1d8;
+    --text-1: #172838;
+    --text-2: #455768;
+    --text-3: #586b7b;
+    --action-bg: #08786c;
     --action-fg: #ffffff;
-    --action-hover: #ea620a;
-    --action-text: #c2410c;
-    --action-soft: #fff1e6;
-    --inverse-bg: #18181b;
+    --action-hover: #05675d;
+    --action-text: #076e63;
+    --action-soft: #e2f5f0;
+    --inverse-bg: #172838;
     --inverse-fg: #ffffff;
-    --inverse-hover: #2e2e33;
+    --inverse-hover: #1d2730;
     --overlay: rgba(9, 9, 11, 0.36);
     --control-off: #888890;
 
@@ -120,7 +117,7 @@
     --danger: #dc2626;
     --danger-text: #b91c1c;
     --danger-soft: #fee2e2;
-    --chart-1: #0891b2;
+    --chart-1: #0b9282;
     /* 用量页的趋势图和热力图。暂时沿用 chart-1（深色下跟着 chart-1 变）；
        单独留一个变量，以后换用量图配色不牵动额度条等其他用 chart-1 的地方 */
     --chart-usage: var(--chart-1);
@@ -152,27 +149,27 @@
   }
 
   .dark {
-    --bg-app: #1c1c1e;
-    --bg-sidebar: #161618;
-    --bg-subtle: #26262a;
-    --bg-selected: #313136;
-    --bg-card: #2e2e33;
-    --border-strong: #4a4a52;
+    --canvas: #12191f;
+    --bg-app: #141a20;
+    --bg-sidebar: #10171d;
+    --bg-highlight: var(--bg-sidebar);
+    --bg-subtle: #202a34;
+    --bg-selected: #203f40;
+    --bg-card: #1d2730;
+    --border-strong: #455564;
     /* 三档文字都比纯白压低一截并拉开明度差：太亮时三档都贴近白色，整屏显得刺眼、层次压平。
        次级、三级对卡片底、选中底（--bg-card / --bg-selected）都 ≥ 4.5:1 */
-    --text-1: #e4e4e7;
-    --text-2: #ababb3;
-    --text-3: #9a9aa2;
-    /* 深色模式：实心块压暗一档（大面积不刺眼）+ 白字；文字、焦点描边用亮一档的 #fb923c */
-    --action-bg: #ea580c;
+    --text-1: #e5edf3;
+    --text-2: #b7c5d0;
+    --text-3: #a0b1bf;
+    --action-bg: #08786c;
     --action-fg: #ffffff;
-    --action-hover: #f06d1f;
-    --action-text: #fb923c;
-    /* 深色下浅橙底用半透明叠在卡片 / 侧栏底色上：不透明的深橙会发闷、像一块棕色 */
-    --action-soft: rgba(249, 115, 21, 0.12);
+    --action-hover: #0a8477;
+    --action-text: #66decb;
+    --action-soft: rgba(70, 208, 181, 0.13);
     --inverse-bg: #f4f4f5;
-    --inverse-fg: #18181b;
-    --inverse-hover: #e4e4e7;
+    --inverse-fg: #172838;
+    --inverse-hover: #e5edf3;
     --overlay: rgba(0, 0, 0, 0.55);
     --control-off: #6f6f77;
 
@@ -208,7 +205,7 @@
     --danger: #f87171;
     --danger-text: #fca5a5;
     --danger-soft: #3a1414;
-    --chart-1: #38bdf8;
+    --chart-1: #54d6bf;
     /* 深色底上越亮越多，chart-usage 本身就是最亮档 */
     --heat-1: color-mix(in srgb, var(--chart-usage) 30%, transparent);
     --heat-2: color-mix(in srgb, var(--chart-usage) 50%, transparent);
@@ -742,3 +739,16 @@ html[data-density="comfortable"] .auth-quota-refresh {
 :root,.light {color-scheme:light;}
 .dark {color-scheme:dark;}
 select option {background:var(--bg-card);color:var(--text-1);}
+
+/* Keep the native title bar, traffic-light inset and collapsed rail intact. */
+.desktop-sidebar [aria-current="page"],
+.desktop-sidebar [aria-current="page"] > span:first-child,
+.analysis-tabs [aria-selected="true"] { color: var(--action-text); }
+.primary-navigation > button { min-height: calc(var(--h-nav-row) + 10px); border-radius: 9px; }
+.primary-navigation > button[aria-current="page"] { font-weight: 600; }
+.primary-navigation > button:not(.mx-auto) { padding-inline: 12px; gap: 11px; }
+#content-area > header { background: var(--bg-app); }
+#content-area > header > div:first-child > span[aria-hidden] { color: var(--action-text); }
+.analysis-tabs { border-bottom: 1px solid hsl(var(--border)); }
+.analysis-tabs > div { height: 40px; border-bottom: 0; }
+.analysis-tabs [role="tablist"] { gap: 26px; }

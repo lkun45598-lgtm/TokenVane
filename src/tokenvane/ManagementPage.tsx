@@ -1,6 +1,8 @@
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LayoutGrid,
+  Search,
   Route,
   Server,
   BookOpen,
@@ -16,6 +18,7 @@ import { APP_DISPLAY_NAME, AppGlyph } from "@/components/shell/AppGlyph";
 import { useSettingsQuery } from "@/lib/query";
 import { DEFAULT_VISIBLE_APPS, orderAppIds } from "@/config/appConfig";
 import "./workspace.css";
+import { CLIENT_APPS } from "./components/client-logo";
 import { useUsageWorkspace } from "./components/usage-workspace-context";
 
 export default function ManagementPage({
@@ -33,17 +36,16 @@ export default function ManagementPage({
   const visible = { ...DEFAULT_VISIBLE_APPS, ...settings?.visibleApps };
   const apps = orderAppIds(settings?.appOrder).filter((app) => visible[app]);
   const { unique } = useUsageWorkspace();
-  const clientApps: Record<string, AppId> = {
-    codex: "codex",
-    "claude-code": "claude",
-    antigravity: "agy",
-    "deepseek-harness": "dsh",
-  };
-  const used = new Set(
-    unique.records.map((row) => clientApps[row.client]).filter(Boolean),
-  );
-  const featured = apps.filter((app) =>
-    used.size ? used.has(app) : ["codex", "claude", "gemini"].includes(app),
+  const used = useMemo(() => {
+    const clients = new Set(unique.records.map((row) => row.client));
+    return new Set(
+      [...clients].map((client) => CLIENT_APPS[client]).filter(Boolean),
+    );
+  }, [unique]);
+  const [query, setQuery] = useState("");
+  const key = query.trim().toLowerCase();
+  const filtered = apps.filter((app) =>
+    (app + " " + APP_DISPLAY_NAME[app]).toLowerCase().includes(key),
   );
   return (
     <>
@@ -61,61 +63,60 @@ export default function ManagementPage({
         className="min-h-0 flex-1 overflow-y-auto scroll-stable"
       >
         <div
-          className="tokenvane-workspace mx-auto w-full max-w-[1400px] space-y-7 p-6"
+          className="tokenvane-workspace mx-auto w-full max-w-[1400px] space-y-5 p-6"
           data-testid="management-workspace"
         >
-          <div>
-            <h2 className="text-base font-semibold">
-              {zh
-                ? "选择客户端，管理供应商与连接"
-                : "Choose a client to manage providers and connections"}
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {zh
-                ? "这些是可选的管理功能。查看用量和费用无需先完成这里的配置。"
-                : "These management tools are optional. You can view usage and costs without configuring them."}
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {featured.map((app) => (
-              <button
-                key={app}
-                onClick={() => onSelectApp(app)}
-                className="workspace-panel flex items-center gap-3 p-4 text-left hover:bg-muted"
-              >
-                <AppGlyph app={app} size={24} badgeClassName="bg-surface" />
-                <span className="flex-1 text-sm font-medium">
-                  {APP_DISPLAY_NAME[app]}
+          <section className="workspace-panel p-5">
+            <div className="panel-heading">
+              <h2>
+                {zh ? "客户端" : "Clients"}{" "}
+                <span className="count-label">
+                  {filtered.length} / {apps.length}
                 </span>
-                <ArrowRight className="size-4 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-          <details className="workspace-panel p-5">
-            <summary className="cursor-pointer text-sm text-muted-foreground">
+              </h2>
+              <label className="model-search">
+                <Search size={16} />
+                <input
+                  type="search"
+                  aria-label={zh ? "搜索客户端" : "Search clients"}
+                  placeholder={zh ? "搜索客户端" : "Search clients"}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
               {zh
-                ? `全部 ${apps.length} 个客户端`
-                : `All ${apps.length} clients`}
-            </summary>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {apps.map((app) => (
-                <Button
-                  key={app}
-                  variant="secondary"
-                  className="h-11 justify-start gap-3 px-3 text-left"
-                  onClick={() => onSelectApp(app)}
-                >
-                  <AppGlyph app={app} size={20} badgeClassName="bg-surface" />
-                  <span className="truncate">{APP_DISPLAY_NAME[app]}</span>
-                </Button>
+                ? "选择客户端管理供应商与连接。查看统计无需配置这里的选项。"
+                : "Choose a client to manage providers and connections. Usage tracking works independently."}
+            </p>
+            <div className="client-grid">
+              {filtered.map((app) => (
+                <button key={app} onClick={() => onSelectApp(app)}>
+                  <AppGlyph app={app} size={21} badgeClassName="bg-surface" />
+                  <span className="min-w-0 flex-1">
+                    {APP_DISPLAY_NAME[app]}
+                  </span>
+                  {used.has(app) && (
+                    <span className="source-status" data-active="true">
+                      {zh ? "有用量" : "Used"}
+                    </span>
+                  )}
+                  <ArrowRight size={14} />
+                </button>
               ))}
             </div>
-          </details>
+            {!filtered.length && (
+              <p className="workspace-empty">
+                {zh ? "没有匹配的客户端" : "No matching clients"}
+              </p>
+            )}
+          </section>
           <section>
-            <h2 className="mb-4 text-sm font-semibold">
+            <h2 className="mb-4 text-section font-semibold">
               {zh ? "扩展与诊断" : "Extensions & diagnostics"}
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="extension-grid">
               {[
                 {
                   page: "mcp",
@@ -161,7 +162,7 @@ export default function ManagementPage({
                   className="workspace-panel flex gap-3 p-4 text-left hover:bg-muted"
                   onClick={() => onOpenPage(page as GlobalPage)}
                 >
-                  <Icon className="mt-0.5 size-4 text-muted-foreground" />
+                  <Icon className="mt-0.5 size-4 text-action-text" />
                   <span>
                     <strong className="block text-sm font-medium">
                       {name}

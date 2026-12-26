@@ -22,7 +22,7 @@ fn keychain_service(path:&std::path::Path,default_home:&std::path::Path,explicit
 
 #[cfg(target_os="macos")]
 fn profile_keychain_service(path:&std::path::Path)->String{
-    let default=dirs::home_dir().unwrap_or_default().join(".claude");
+    let default=crate::config::get_home_dir().join(".claude");
     let explicit=std::env::var_os("CLAUDE_CONFIG_DIR").is_some_and(|configured|PathBuf::from(configured)==path);
     keychain_service(path,&default,explicit)
 }

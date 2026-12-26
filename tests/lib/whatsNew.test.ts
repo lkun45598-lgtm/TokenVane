@@ -88,6 +88,9 @@ describe("language and links", () => {
   });
 
   it("links to the website changelog, Traditional Chinese uses the zh pages", () => {
+    expect(changelogUrl("zh", "8.1.0")).toBe(
+      "https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v8.1.0",
+    );
     expect(changelogUrl("en", "4.0.2")).toBe(
       "https://ccswitch.io/en/changelog/4.0.2",
     );

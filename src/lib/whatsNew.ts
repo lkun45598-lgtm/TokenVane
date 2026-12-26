@@ -93,6 +93,9 @@ export function changelogUrl(
   language: WhatsNewLanguage,
   version?: string,
 ): string {
+  if (version && compareVersions(version, "8.0.0") >= 0) {
+    return "https://github.com/lkun45598-lgtm/TokenVane/releases/tag/v" + version;
+  }
   const siteLanguage = language === "zh-TW" ? "zh" : language;
   const base = `https://ccswitch.io/${siteLanguage}/changelog`;
   return version ? `${base}/${version}` : base;

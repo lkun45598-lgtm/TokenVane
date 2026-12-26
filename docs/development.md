@@ -13,6 +13,7 @@
 ```bash
 pnpm install --frozen-lockfile
 pnpm typecheck
+pnpm run test:tokenvane
 pnpm dev
 ```
 
@@ -56,9 +57,20 @@ E2E 需要先生成 `dist-e2e`，使用 `e2e,tauri/custom-protocol` 特性构建
 
 ```bash
 pnpm exec wdio run e2e/wdio.conf.ts
+pnpm exec wdio run e2e/wdio.conf.ts --spec e2e/pricing.spec.ts
 ```
 
 完整命令、隔离钥匙串与环境设置见 [Mac 构建流程](../.github/workflows/tokenvane-macos.yml)。生产打包前应清除 E2E 的 `TAURI_CONFIG` 环境变量。
+
+## Windows 便携包
+
+使用 Windows x64 GNU 工具链。将同一工具链的 `objdump.exe` 和运行库目录加入 PATH，把 `WebView2Loader.dll` 放在编译产物旁。用 PowerShell 7 在仓库根目录执行，指定新的输出目录。
+
+```powershell
+./scripts/package-windows.ps1 -Binary ./src-tauri/target/x86_64-pc-windows-gnu/release/cc-switch.exe -Output ./dist-windows/TokenVane
+```
+
+压缩整个 TokenVane 目录，保留 DLL、使用说明、许可和采集工具。
 
 ## macOS 分发包
 
@@ -72,6 +84,14 @@ bash scripts/package-tokenvane-macos.sh
 脚本生成 DMG、ZIP 与 SHA-256，检查版本、bundle identifier、CPU 架构、许可资源和签名，并启动最终 `.app` 验证隔离存储。默认使用 ad-hoc 签名，未经过 Apple 公证。
 
 Windows 已验证的 GNU 发布构建使用 `CARGO_PROFILE_RELEASE_LTO=false` 和 `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=256`，保留 `opt-level=s` 与符号裁剪。
+
+## 发布和应用内更新
+
+先创建 GitHub 草稿，所有平台验证通过且资产齐全后再发布正式版 `vX.Y.Z`。应用仅安装同一仓库的稳定版，按运行架构选择 `TokenVane-X.Y.Z-{Windows-x64,macOS-arm64,macOS-x64}.zip`。保持包名及目录结构，另附 Mac DMG 和校验文件。
+
+安装前重新获取 Release 资产的 SHA-256，拒绝已撤回的版本和校验不符的文件。Windows 检查 EXE、架构和清单，macOS 检查 bundle 身份、版本、架构和签名。SHA-256 用于完整性检查，发布源仍依赖 GitHub 仓库权限。目录不可写时请手动安装。
+
+在程序同一文件系统暂存，替换出错时回滚已移动文件。成功后旧文件在 Windows 程序目录或 Mac 应用旁的 `.tokenvane-backup-*/previous`。备份只含程序，若新版本升级了数据库，请勿直接用旧版打开。
 
 ## 8.0.0 验证记录
 

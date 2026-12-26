@@ -507,19 +507,23 @@ export const CodexOAuthSection: React.FC<CodexOAuthSectionProps> = ({
           className="space-y-2 text-xs text-muted-foreground"
           data-testid="codex-native-login-status"
         >
-          <p>
-            {i18n.language.startsWith("zh")
-              ? "点击账号旁的「切换 Codex」更新本机登录；已打开的 Codex 客户端需重新启动后使用新账号。"
-              : "Switch the local Codex login using the button next to an account. Restart open Codex clients to use it."}
-          </p>
-          {nativeLogin?.environment && (
-            <p className="break-all">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>
               {i18n.language.startsWith("zh")
-                ? "本机 Codex："
-                : "Local Codex: "}
-              {nativeLogin.environment}
+                ? "切换 Codex 会更新本机登录。已打开的 Codex 客户端需重启后生效。"
+                : "Switching updates the local Codex login. Restart open Codex clients to use it."}
             </p>
-          )}
+            {nativeLogin?.environment && (
+              <details className="max-w-full break-all">
+                <summary className="cursor-pointer text-action-text">
+                  {i18n.language.startsWith("zh")
+                    ? "本机登录目录"
+                    : "Local sign-in directory"}
+                </summary>
+                <code>{nativeLogin.environment}</code>
+              </details>
+            )}
+          </div>
           {nativeLogin?.error && (
             <div className="flex items-center gap-2">
               <p role="alert" className="text-danger-text">

@@ -32,7 +32,7 @@ mod tests {
         let executable = std::env::current_exe().unwrap();
         let args = [
             "--exact",
-            "background_process::tests::background_child_has_no_console",
+            "tokenvane::background_process::tests::background_child_has_no_console",
             "--nocapture",
         ];
         let mut native = command(&executable);
@@ -42,7 +42,7 @@ mod tests {
         let mut powershell = command("powershell.exe");
         powershell.args([
             "-NoProfile", "-NonInteractive", "-Command",
-            "& $env:CODEX_USAGE_CONSOLE_TEST_EXE --exact background_process::tests::background_child_has_no_console --nocapture; exit $LASTEXITCODE",
+            "& $env:CODEX_USAGE_CONSOLE_TEST_EXE --exact tokenvane::background_process::tests::background_child_has_no_console --nocapture; exit $LASTEXITCODE",
         ]);
         for mut child in [native, cmd, powershell] {
             let output = child

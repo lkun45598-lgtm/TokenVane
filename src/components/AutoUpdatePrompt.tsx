@@ -1,128 +1,180 @@
-import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, Loader2 } from "lucide-react";
+import {
+  ArrowDownToLine,
+  CircleCheck,
+  Loader2,
+  RotateCw,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useUpdate } from "@/contexts/UpdateContext";
-import { settingsApi } from "@/lib/api";
+import { settingsApi } from "@/lib/api/settings";
 import { toast } from "@/lib/toast";
-import { extractErrorMessage } from "@/utils/errorUtils";
 
-// 点了「稍后」的版本记在本机：同一版本不再弹，侧栏红点、关于页按钮和托盘菜单里仍能安装
-const DISMISSED_KEY = "ccswitch:autoUpdate:promptDismissedVersion";
-// 提示挂着时多久重取一次路由状态（本机 IPC，开销可忽略）
-const ROUTING_REFRESH_MS = 5000;
-
-function readDismissed(): string | null {
-  try {
-    return localStorage.getItem(DISMISSED_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * 自动更新在后台下好新版本后，主界面内容区右下角的安装提示。
- * 装不装由用户点：CC Switch 一重启，经本地路由的请求会被切断。
- */
-export function AutoUpdatePrompt() {
-  const { t } = useTranslation();
-  const { readyUpdate, routingInUse, refreshAutoUpdate, resetDismiss } =
-    useUpdate();
-  const [dismissedVersion, setDismissedVersion] = useState(readDismissed);
-  const [installing, setInstalling] = useState(false);
-
-  const version = readyUpdate?.version;
-  const visible = !!version && dismissedVersion !== version;
-
-  // 显示期间定时重取状态：用户可能在提示挂着时才开路由，「请求会中断」的警告要跟上
-  useEffect(() => {
-    if (!visible) return;
-    void refreshAutoUpdate();
-    const timer = window.setInterval(
-      () => void refreshAutoUpdate(),
-      ROUTING_REFRESH_MS,
-    );
-    return () => window.clearInterval(timer);
-  }, [visible, refreshAutoUpdate]);
-
-  const handleLater = useCallback(() => {
-    if (!version) return;
-    setDismissedVersion(version);
-    try {
-      localStorage.setItem(DISMISSED_KEY, version);
-    } catch {
-      // 存不下就只在本次运行里不再弹
-    }
-  }, [version]);
-
-  const handleInstall = useCallback(async () => {
-    setInstalling(true);
-    try {
-      resetDismiss();
-      const installed = await settingsApi.installUpdateAndRestart();
-      if (!installed) {
-        // 服务器上已经没有更新了（版本被撤回）：后端不再报这个包，提示随之收起
-        setInstalling(false);
-        await refreshAutoUpdate();
-      }
-    } catch (error) {
-      console.error("[AutoUpdatePrompt] Install failed", error);
-      toast.error(t("autoUpdate.installFailed"), {
-        description: extractErrorMessage(error) || undefined,
-        closeButton: true,
-      });
-      setInstalling(false);
-    }
-  }, [refreshAutoUpdate, resetDismiss, t]);
-
-  if (!visible) return null;
-
+export function UpdateActions({ compact = false }: { compact?: boolean }) {
+  const zh = useTranslation().i18n.language.startsWith("zh");
+  const {
+    release,
+    ready,
+    step,
+    progress,
+    error,
+    routingInUse,
+    download,
+    install,
+    dismiss,
+    check,
+  } = useUpdate();
+  if (!release) return null;
+  const percent = progress?.total
+    ? Math.min(100, Math.floor((progress.downloaded * 100) / progress.total))
+    : 0;
+  const label =
+    step === "installing"
+      ? zh
+        ? "正在安装…"
+        : "Installing…"
+      : step === "downloading"
+        ? zh
+          ? "下载并校验中…"
+          : "Downloading…"
+        : ready
+          ? zh
+            ? "安装并重启"
+            : "Install and restart"
+          : zh
+            ? "下载并校验"
+            : "Download and verify";
+  const Icon = ready ? CircleCheck : ArrowDownToLine;
+  const dismissText = zh ? "此版本不再提醒" : "Dismiss this version";
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="absolute bottom-4 end-4 z-30 w-[264px] max-w-[calc(100%-2rem)] rounded-panel border border-border bg-surface px-3 pb-3 pt-2 shadow-v7-lg duration-200 animate-in fade-in slide-in-from-bottom-2"
-    >
-      {/* 图标放进标题行，文字和按钮共用卡片的左右内边距：两个按钮等宽铺满，左右两边都对齐 */}
-      <div className="flex flex-col gap-0.5">
-        <p className="flex items-center gap-1.5 text-body font-medium text-fg-1">
-          <Download className="h-3.5 w-3.5 shrink-0 text-action-text" />
-          {t("autoUpdate.readyTitle", { version })}
-        </p>
-        {/* 缩进 = 图标宽 14px + 间距 6px，和标题文字左对齐 */}
-        <p className="ps-5 text-caption text-fg-2">
+    <section className="min-w-0 space-y-3" aria-live="polite">
+      <div className="flex items-start gap-2">
+        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-action-text" />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-body font-semibold text-fg-1">
+            {ready
+              ? zh
+                ? "已校验"
+                : "Verified"
+              : zh
+                ? "发现新版"
+                : "Available"}{" "}
+            · TokenVane {release.version}
+          </h3>
+          <p className="mt-1 break-all text-caption text-fg-2">
+            {release.name} · {(release.size / 1048576).toFixed(1)} MB
+          </p>
+        </div>
+        {compact && (
+          <button
+            type="button"
+            aria-label={dismissText}
+            title={dismissText}
+            onClick={dismiss}
+            disabled={step === "installing"}
+            className="rounded p-1 text-fg-3 hover:bg-subtle hover:text-fg-1"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      {release.notes && (
+        <details className="text-caption text-fg-2">
+          <summary className="cursor-pointer text-action-text">
+            {zh ? "查看更新内容" : "Release notes"}
+          </summary>
+          <div className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words">
+            {release.notes}
+          </div>
+        </details>
+      )}
+      {step === "downloading" && (
+        <div className="flex items-center gap-2 text-caption tabular-nums">
+          <progress
+            className="h-1.5 min-w-0 flex-1 accent-current text-action-text"
+            max={100}
+            value={percent}
+          />
+          {percent}%
+        </div>
+      )}
+      {ready && (
+        <p
+          className={
+            routingInUse
+              ? "text-caption text-warning-text"
+              : "text-caption text-fg-2"
+          }
+        >
           {routingInUse
-            ? t("autoUpdate.readyBodyRouting")
-            : t("autoUpdate.readyBody")}
+            ? zh
+              ? "本机路由正在使用。重启会中断进行中的请求，请先等它们完成。"
+              : "Local routing is active. Restarting interrupts requests in progress."
+            : zh
+              ? "SHA-256 校验通过。请保存未完成的修改，安装后应用将自动重启。"
+              : "SHA-256 verified. Save your edits before the app restarts."}
         </p>
-        <div className="grid grid-cols-2 gap-1.5 pt-2">
+      )}
+      {error && (
+        <p role="alert" className="break-words text-caption text-danger-text">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {ready && (
           <Button
             type="button"
             variant="neutral"
             size="compact"
-            onClick={handleLater}
-            disabled={installing}
+            disabled={!!step}
+            onClick={() =>
+              void settingsApi
+                .showUpdatePackage()
+                .catch((e) => toast.error(String(e)))
+            }
           >
-            {t("autoUpdate.later")}
+            {zh ? "打开文件夹" : "Show package"}
           </Button>
+        )}
+        {compact && error && (
           <Button
-            type="button"
-            variant="solid"
+            variant="neutral"
             size="compact"
-            onClick={() => void handleInstall()}
-            disabled={installing}
+            type="button"
+            disabled={!!step}
+            onClick={() => void check()}
           >
-            {installing ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {t("settings.updating")}
-              </>
-            ) : (
-              t("autoUpdate.installNow")
-            )}
+            {zh ? "重新检查" : "Check again"}
           </Button>
-        </div>
+        )}
+        <Button
+          type="button"
+          variant="solid"
+          size="compact"
+          disabled={!!step}
+          onClick={() => void (ready ? install() : download())}
+        >
+          {step ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : ready ? (
+            <RotateCw className="h-3.5 w-3.5" />
+          ) : (
+            <ArrowDownToLine className="h-3.5 w-3.5" />
+          )}
+          {label}
+        </Button>
       </div>
+    </section>
+  );
+}
+
+export function AutoUpdatePrompt() {
+  const { showPrompt } = useUpdate();
+  if (!showPrompt) return null;
+  return (
+    <div className="absolute bottom-4 end-4 z-30 max-h-[85%] w-[360px] max-w-[calc(100%-2rem)] overflow-auto rounded-panel border border-border bg-surface p-4 shadow-v7-lg">
+      <UpdateActions compact />
     </div>
   );
 }

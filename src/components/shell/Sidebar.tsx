@@ -93,7 +93,7 @@ export function Sidebar(props: SidebarProps) {
       ref={navRef}
       aria-label={t("nav.mainLabel")}
       className={cn(
-        "relative flex h-full shrink-0 flex-col overflow-hidden whitespace-nowrap border-e border-border bg-sidebar text-body text-fg-1",
+        "desktop-sidebar relative flex h-full shrink-0 flex-col overflow-hidden whitespace-nowrap border-e border-border bg-sidebar text-body text-fg-1",
       )}
       style={{ width }}
     >
@@ -320,7 +320,7 @@ function MainDirectory({
             {txt("统计工作台", "WORKSPACE")}
           </p>
         ) : null}
-        <div className="flex flex-col gap-1" data-testid="primary-navigation">
+        <div className="primary-navigation flex flex-col gap-1" data-testid="primary-navigation">
           {primary.map((item) => (
             <NavItem
               key={item.page}

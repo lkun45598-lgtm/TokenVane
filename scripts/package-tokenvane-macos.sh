@@ -53,7 +53,15 @@ while IFS= read -r path; do dmgs+=("$path"); done < <(/usr/bin/find "$bundle/dmg
 mkdir -p "$stage/api-tools"
 /usr/bin/ditto "$app" "$stage/TokenVane.app"
 cp "$repo/LICENSE" "$stage/LICENSE.txt"
-cp "$repo/README.md" "$stage/使用说明.md"
+cat > "$stage/使用说明.md" <<'EOF'
+# TokenVane · macOS
+
+将 TokenVane.app 拖入“应用程序”后再打开。从 8.0.1 或更早版本升级，先退出旧版再手动替换。账号、配置和用量在 `~/.tokenvane`。
+
+在“设置 → 关于”检查更新或关闭提醒。点击“下载并校验”，再确认“安装并重启”。应用目录需要可写，旧版会备份在旁边的 `.tokenvane-backup-*/previous/`。目录只读时请手动安装。
+
+[使用说明](https://github.com/lkun45598-lgtm/TokenVane#readme) · [下载与更新记录](https://github.com/lkun45598-lgtm/TokenVane/releases)
+EOF
 cp "$repo/THIRD_PARTY_NOTICES.md" "$stage/THIRD_PARTY_NOTICES.md"
 cp "$repo/scripts/api_usage_proxy.py" "$repo/scripts/remote_usage_collector.py" "$stage/api-tools/"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage" "$output/$base.zip"

@@ -7,7 +7,7 @@ use crate::tokenvane::unified_usage::{SourceInfo,UsageRecord};
 pub(crate) fn default_home()->PathBuf{
     #[cfg(feature="e2e")]
     if let Some(path)=std::env::var_os("CODEX_USAGE_CLAUDE_TEST_ROOT"){return path.into();}
-    std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(||dirs::home_dir().unwrap_or_default().join(".claude"))
+    std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(||crate::config::get_home_dir().join(".claude"))
 }
 
 pub(crate) fn active_homes()->Vec<PathBuf>{
@@ -19,7 +19,7 @@ pub(crate) fn homes()->Vec<PathBuf>{
     let mut result=active_homes();
     let isolated=cfg!(feature="e2e")&&std::env::var_os("CODEX_USAGE_CLAUDE_TEST_ROOT").is_some();
     if !isolated{
-        let home=dirs::home_dir().unwrap_or_default();
+        let home=crate::config::get_home_dir();
         result.extend([home.join(".claude"),home.join(".config/claude")]);
         if let Ok(entries)=fs::read_dir(&home){
             for entry in entries.flatten(){
@@ -132,4 +132,20 @@ pub(crate) fn estimate_records(root:&Path,timezone:&str)->(Vec<UsageRecord>,Vec<
     if crate::tokenvane::remote_usage::save_json(&path,&cache).is_err(){warnings.push("Claude Code 统计缓存保存失败".into());}
     let info=SourceInfo{id:"claude-local".into(),label:"本机 Claude Code".into(),updated_at:Utc::now().to_rfc3339(),roots:cache.homes.clone(),files:scanned.len(),warnings:warnings.clone(),historical_summaries:historical};
     (rows.into_values().collect(),warnings,info)
+}
+
+#[cfg(test)]
+#[test]
+#[serial_test::serial]
+fn isolated_claude_discovery_covers_archives_without_scanning_the_real_home() {
+    let profile = tempfile::tempdir().unwrap();
+    let current = profile.path().join(".claude");
+    let archived = profile.path().join(".claude-archive");
+    fs::create_dir_all(archived.join("projects")).unwrap();
+    let _env = crate::test_support::EnvVars::new()
+        .set("CC_SWITCH_TEST_HOME", profile.path())
+        .set("CLAUDE_CONFIG_DIR", &current);
+    let found = homes();
+    assert!(found.contains(&current) && found.contains(&archived));
+    assert!(found.iter().all(|p| p.starts_with(profile.path())));
 }

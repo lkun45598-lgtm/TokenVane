@@ -1,4 +1,4 @@
-/* macOS 背景交给系统玻璃；Windows 保留透明画布，Linux 在内层画布铺实色。 */
+/* 浅色面板统一用白底，卡片外沿保持透明。Linux 的内层画布使用实色。 */
 html,
 body.tray-panel,
 body.tray-panel #root {
@@ -19,13 +19,11 @@ body.tray-panel {
   flex-direction: column;
   overflow: hidden;
   color: hsl(var(--foreground));
+  background: #fff;
 }
 
-/* macOS：每块卡片下面一块系统玻璃，网页再叠一层主题底色。
-   玻璃会随身后的桌面变深变浅，文字颜色却跟着主题走：底色太淡时，浅色主题放在
-   深色窗口上面会变成深字压深底，所以底色要盖住大半，只透出一点模糊的背景 */
+/* macOS 原生玻璃只在深色模式下透出。 */
 html[data-glass="native"][data-layout="floating"] .tp-card {
-  background: rgba(246, 246, 248, 0.72);
   box-shadow:
     inset 0 0 0 0.5px rgba(0, 0, 0, 0.12),
     0 6px 16px rgba(0, 0, 0, 0.14),
@@ -39,16 +37,8 @@ html.dark[data-glass="native"][data-layout="floating"] .tp-card {
     0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
-/* 兼容磨砂背景（没有系统玻璃的平台）：半透明底色 + 背景模糊（只作用于网页内容）
-   + 顶部高光和细描边。Windows、Linux 的底色由下面的平台规则改成实色，Linux 还关掉背景模糊 */
+/* 无原生玻璃时，深色面板使用磨砂底。 */
 html[data-glass="frosted"] .tp-card {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.55),
-      rgba(255, 255, 255, 0) 120px
-    ),
-    rgba(244, 244, 247, 0.9);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   backdrop-filter: blur(24px) saturate(160%);
   box-shadow:
@@ -75,7 +65,7 @@ html.dark[data-glass="frosted"] .tp-card {
 html [data-platform="windows"] .tp-card,
 html [data-platform="linux"],
 html [data-platform="linux"] .tp-card {
-  background: #ebebed;
+  background: #fff;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

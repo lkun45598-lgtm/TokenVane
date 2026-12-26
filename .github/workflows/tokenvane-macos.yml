@@ -58,7 +58,7 @@ jobs:
         if: ${{ !inputs.distribution_only }}
         run: |
           pnpm typecheck
-          pnpm exec vitest run src/tokenvane/lib src/tokenvane/HomePage.test.tsx tests/components/AuthCenterPanel.test.tsx tests/components/AuthCenterGroups.test.tsx tests/components/CodexOAuthSection.test.tsx tests/hooks/useManagedAuth.test.tsx
+          pnpm run test:tokenvane
           pnpm run build:renderer
       - name: Prepare isolated test keychain
         if: ${{ !inputs.distribution_only }}
@@ -79,7 +79,7 @@ jobs:
         run: |
           cargo fetch --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }}
           python3 scripts/prepare-native-tests.py
-          cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib tokenvane -- --test-threads=1
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib -- tokenvane macos_app_bundle_from_binary macos_relaunch_waits_for_pid_exit --skip install_macos_distribution --test-threads=1
       - name: Build native UI regression application
         if: ${{ !inputs.distribution_only }}
         env:
@@ -107,6 +107,11 @@ jobs:
           fi
       - name: Build and validate ad-hoc signed distribution
         run: bash scripts/package-tokenvane-macos.sh '${{ matrix.target }}'
+      - name: Verify the released ZIP installs and preserves the previous app
+        if: ${{ !inputs.distribution_only }}
+        run: |
+          export TOKENVANE_TEST_MAC_ZIP="$(echo "$PWD"/dist-macos/*.zip)"
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }} --lib app_update::tokenvane_tests::install_macos_distribution -- --exact --ignored
       - name: Upload distributions
         uses: actions/upload-artifact@v7
         with:

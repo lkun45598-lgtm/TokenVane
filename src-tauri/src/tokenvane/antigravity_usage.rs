@@ -97,7 +97,7 @@ pub struct UsageSnapshot {
 pub(crate) fn roots() -> Vec<PathBuf> {
     #[cfg(feature = "e2e")]
     if let Some(root) = std::env::var_os("CODEX_USAGE_ANTIGRAVITY_TEST_ROOT") { return crate::tokenvane::workspace_sources::antigravity_roots(vec![root.into()]); }
-    let home = dirs::home_dir().unwrap_or_default().join(".gemini");
+    let home = crate::config::get_home_dir().join(".gemini");
     crate::tokenvane::workspace_sources::antigravity_roots(vec![home.join("antigravity"), home.join("antigravity-ide")])
 }
 

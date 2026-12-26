@@ -6,13 +6,6 @@ import {
   AuthCenterPanel,
   AuthCenterPreferences,
 } from "@/components/settings/AuthCenterPanel";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { AuthCenterTarget } from "@/lib/api/auth";
 import { ClaudeQuotaPanel } from "./components/claude-quota-panel";
 import { AntigravityPage } from "./components/antigravity-page";
@@ -52,44 +45,37 @@ export default function AccountsPage() {
           className="tokenvane-workspace mx-auto w-full max-w-[1400px] space-y-6 p-6"
           data-testid="accounts-workspace"
         >
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold">
+          <section className="workspace-panel p-5">
+            <div className="panel-heading">
+              <h2>{zh ? "账号服务" : "Account services"}</h2>
+              <span className="text-xs text-muted-foreground">
                 {zh
-                  ? "登录账号，查看剩余额度"
-                  : "Sign in and check remaining quotas"}
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {zh
-                  ? "先选择服务，每个账号的订阅额度和重置时间集中显示在这里。"
-                  : "Choose a service to manage its accounts, quotas and reset times."}
-              </p>
+                  ? "选择服务查看账号、剩余额度和重置时间"
+                  : "Choose a service to view accounts, quotas and reset times"}
+              </span>
             </div>
-            <Select
-              value={service}
-              onValueChange={(value) => {
-                setService(value);
-                setLocalQuota(false);
-              }}
+            <div
+              className="service-list"
+              role="group"
+              aria-label={zh ? "账号服务" : "Account service"}
             >
-              <SelectTrigger
-                className="w-56"
-                aria-label={zh ? "账号服务" : "Account service"}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SERVICES.map(([id, name]) => (
-                  <SelectItem key={id} value={id} textValue={name}>
-                    <span className="inline-flex items-center gap-2">
-                      <ClientLogo service={id} size={16} />
-                      <span>{name}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+              {SERVICES.map(([id, name]) => (
+                <button
+                  key={id}
+                  aria-pressed={service === id}
+                  onClick={() => {
+                    if (id !== service) {
+                      setService(id);
+                      setLocalQuota(false);
+                    }
+                  }}
+                >
+                  <ClientLogo service={id} size={19} />
+                  <span>{name}</span>
+                </button>
+              ))}
+            </div>
+          </section>
           {service === "deepseek_api" ? (
             <DeepSeekBalance kind="api" />
           ) : service === "codex_oauth" ? (
@@ -107,6 +93,7 @@ export default function AccountsPage() {
           ) : null}
           {service === "claude_official" || service === "agy_oauth" ? (
             <details
+              key={service}
               className="workspace-panel p-5"
               onToggle={(event) => setLocalQuota(event.currentTarget.open)}
             >

@@ -1,0 +1,33 @@
+{
+  "version": "8.1.0",
+  "items": [
+    {
+      "type": "new",
+      "zh": "首页可直接查看模型分布，支持搜索全部历史模型和来源。",
+      "zh-TW": "首頁可直接查看模型分布，支援搜尋全部歷史模型和來源。",
+      "en": "Explore model shares on Home and search your full usage history by model or source.",
+      "ja": "ホームでモデルの利用割合を確認し、全期間のモデルや取得元を検索できます。"
+    },
+    {
+      "type": "new",
+      "zh": "新版本自动提醒，下载校验后可确认安装并重启。",
+      "zh-TW": "新版自動提醒，下載驗證後可確認安裝並重新啟動。",
+      "en": "Get release alerts, verify the download, then confirm to install and restart.",
+      "ja": "新版を自動で通知し、ダウンロードの検証後に確認して再起動できます。"
+    },
+    {
+      "type": "improve",
+      "zh": "新增可搜索的参考价目录，支持从用量明细直接设置单价。",
+      "zh-TW": "新增可搜尋的參考價目錄，支援從用量明細直接設定單價。",
+      "en": "Search reference prices and set source-specific rates from model details.",
+      "ja": "参考単価の検索と、モデル明細から取得元ごとの単価設定が可能になりました。"
+    },
+    {
+      "type": "fix",
+      "zh": "修复项目筛选影响全局单价覆盖率的问题。",
+      "zh-TW": "修正專案篩選影響全域單價涵蓋率的問題。",
+      "en": "Analytics filters no longer change global pricing coverage.",
+      "ja": "プロジェクトの絞り込みが全体の単価カバー率に影響する問題を修正しました。"
+    }
+  ]
+}

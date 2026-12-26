@@ -1,144 +1,133 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UpdateProvider, useUpdate } from "@/contexts/UpdateContext";
 
-const mocks = vi.hoisted(() => ({
-  status: {
-    supported: true,
-    enabled: false,
-    downloading: false,
-    ready: null as { version: string } | null,
-    routingInUse: false,
-  },
-  checkForUpdate: vi.fn(),
+const release = {
+  version: "8.2.0",
+  name: "TokenVane-8.2.0-Windows-x64.zip",
+  size: 1048576,
+  notes: "New",
+};
+const api = vi.hoisted(() => ({
+  check: vi.fn(),
   downloadAppUpdate: vi.fn(),
+  installUpdateAndRestart: vi.fn(),
+  getAutoUpdateStatus: vi.fn(),
 }));
-
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async () => () => {}),
 }));
+vi.mock("@/lib/api/settings", () => ({ settingsApi: api }));
+vi.mock("@/lib/updater", () => ({ checkForUpdate: api.check }));
 
-vi.mock("@/lib/api/settings", () => ({
-  settingsApi: {
-    // 每次返回新对象，和真实 IPC 一样
-    getAutoUpdateStatus: vi.fn(async () => ({
-      ...mocks.status,
-      ready: mocks.status.ready ? { ...mocks.status.ready } : null,
-    })),
-    downloadAppUpdate: mocks.downloadAppUpdate,
-  },
-}));
-
-vi.mock("@/lib/updater", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/updater")>()),
-  checkForUpdate: mocks.checkForUpdate,
-}));
-
-let ctx: ReturnType<typeof useUpdate>;
-function Probe() {
-  ctx = useUpdate();
-  return (
-    <div data-testid="probe">
-      {String(ctx.hasUpdate)}:{ctx.updateInfo?.availableVersion ?? "-"}
-    </div>
-  );
+function mount() {
+  return renderHook(useUpdate, { wrapper: UpdateProvider });
 }
 
-describe("UpdateProvider auto update", () => {
+describe("TokenVane stable releases", () => {
   beforeEach(() => {
-    vi.useRealTimers();
-    mocks.status.ready = null;
-    mocks.status.enabled = false;
-    mocks.status.downloading = false;
-    mocks.checkForUpdate.mockReset();
-    mocks.downloadAppUpdate.mockReset();
-    mocks.downloadAppUpdate.mockResolvedValue(null);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  const available = (version: string) => ({
-    status: "available",
-    info: { currentVersion: "4.0.0", availableVersion: version },
-  });
-
-  it("starts the background download as soon as the startup check finds a new version", async () => {
-    // 开发构建不主动下载，这里按正式构建测
-    vi.stubEnv("DEV", false);
-    mocks.status.enabled = true;
-    mocks.checkForUpdate.mockResolvedValue(available("4.1.0"));
-
-    render(
-      <UpdateProvider>
-        <Probe />
-      </UpdateProvider>,
-    );
-
-    // 启动检查在挂载 1 秒后才跑
-    await waitFor(
-      () => expect(mocks.downloadAppUpdate).toHaveBeenCalledTimes(1),
-      { timeout: 3000 },
-    );
-    // 再查一次同一版本不会重复触发下载
-    await act(async () => {
-      await ctx.checkUpdate();
-      await ctx.refreshAutoUpdate();
+    localStorage.clear();
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    api.getAutoUpdateStatus.mockResolvedValue({
+      supported: true,
+      ready: null,
+      routingInUse: false,
     });
-    expect(mocks.downloadAppUpdate).toHaveBeenCalledTimes(1);
+    api.check.mockResolvedValue(release);
+    api.downloadAppUpdate.mockResolvedValue(release);
+    api.installUpdateAndRestart.mockResolvedValue(true);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("only checks on startup and every six hours, never downloads silently", async () => {
+    const { result } = mount();
+    expect(api.check).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(12000));
+    expect(result.current.showPrompt).toBe(true);
+    expect(api.check).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTimeAsync(6 * 3600000));
+    expect(api.check).toHaveBeenCalledTimes(2);
+    expect(api.downloadAppUpdate).not.toHaveBeenCalled();
+    expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
   });
 
-  it("does not download when the toggle is off", async () => {
-    mocks.checkForUpdate.mockResolvedValue(available("4.1.0"));
-
-    render(
-      <UpdateProvider>
-        <Probe />
-      </UpdateProvider>,
-    );
-
-    await waitFor(
-      () => expect(screen.getByTestId("probe")).toHaveTextContent("true:4.1.0"),
-      { timeout: 3000 },
-    );
-    expect(mocks.downloadAppUpdate).not.toHaveBeenCalled();
+  it("respects an opt-out after restarting and still permits a manual check", async () => {
+    const first = mount();
+    act(() => first.result.current.toggleAutomatic(false));
+    first.unmount();
+    const { result } = mount();
+    await act(async () => vi.advanceTimersByTimeAsync(7 * 3600000));
+    expect(api.check).not.toHaveBeenCalled();
+    await act(async () => result.current.check());
+    expect(result.current.release).toEqual(release);
   });
 
-  it("treats a downloaded package as an available update even when the online check fails", async () => {
-    mocks.status.ready = { version: "4.1.0" };
-    mocks.checkForUpdate.mockRejectedValue(new Error("offline"));
-
-    render(
-      <UpdateProvider>
-        <Probe />
-      </UpdateProvider>,
-    );
-
-    await waitFor(() =>
-      expect(screen.getByTestId("probe")).toHaveTextContent("true:4.1.0"),
-    );
+  it("dismisses only one version while leaving the About page usable", async () => {
+    const first = mount();
+    await act(async () => first.result.current.check());
+    act(() => first.result.current.dismiss());
+    first.unmount();
+    const { result } = mount();
+    await act(async () => result.current.check());
+    expect(result.current.showPrompt).toBe(false);
+    expect(result.current.hasUpdate).toBe(true);
+    api.check.mockResolvedValueOnce({ ...release, version: "8.2.1" });
+    await act(async () => result.current.check());
+    expect(result.current.showPrompt).toBe(true);
   });
 
-  it("rechecks online at most once per downloaded version while the prompt polls", async () => {
-    mocks.status.ready = { version: "4.1.0" };
-    mocks.checkForUpdate.mockRejectedValue(new Error("offline"));
+  it("keeps offline and damaged downloads distinct from an up-to-date result", async () => {
+    const { result } = mount();
+    api.check.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => result.current.check());
+    expect(result.current.error).toBe("offline");
+    expect(result.current.checked).toBe(false);
+    await act(async () => result.current.check());
+    api.downloadAppUpdate.mockRejectedValueOnce("SHA-256 mismatch");
+    await act(async () => {
+      await result.current.download();
+    });
+    expect(result.current.error).toContain("SHA-256");
+    expect(result.current.ready).toBe(false);
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
+  });
 
-    render(
-      <UpdateProvider>
-        <Probe />
-      </UpdateProvider>,
+  it("prevents duplicate operations and never installs a withdrawn release", async () => {
+    const { result } = mount();
+    await act(async () =>
+      Promise.all([result.current.check(), result.current.check()]),
     );
-    await waitFor(() => expect(ctx.readyUpdate?.version).toBe("4.1.0"));
-    // 启动检查（1 秒后）之外，补查只该发生一次
-    await waitFor(() => expect(mocks.checkForUpdate).toHaveBeenCalled());
-    const callsAfterFirstRecheck = mocks.checkForUpdate.mock.calls.length;
+    expect(api.check).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await Promise.all([result.current.download(), result.current.download()]);
+    });
+    expect(api.downloadAppUpdate).toHaveBeenCalledTimes(1);
+    expect(result.current.ready).toBe(true);
+    expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
+    api.installUpdateAndRestart.mockResolvedValueOnce(false);
+    api.check.mockResolvedValueOnce(null);
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(result.current.hasUpdate).toBe(false);
+    expect(result.current.ready).toBe(false);
+    expect(result.current.step).toBeNull();
+  });
 
-    for (let i = 0; i < 3; i += 1) {
-      await act(async () => {
-        await ctx.refreshAutoUpdate();
-      });
-    }
-    expect(mocks.checkForUpdate.mock.calls.length).toBe(callsAfterFirstRecheck);
+  it("restores verified information from the running app after a webview reload", async () => {
+    api.getAutoUpdateStatus.mockResolvedValue({
+      supported: true,
+      ready: release,
+      routingInUse: true,
+    });
+    const { result } = mount();
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(result.current.ready).toBe(true);
+    expect(result.current.routingInUse).toBe(true);
+    expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
   });
 });

@@ -3,7 +3,7 @@ import { AppGlyph } from "@/components/shell/AppGlyph";
 import type { AppId } from "@/lib/api";
 
 // Log sources and account services share the same local client artwork.
-const CLIENT_APPS: Record<string, AppId | undefined> = {
+export const CLIENT_APPS: Record<string, AppId | undefined> = {
   codex: "codex",
   "claude-code": "claude",
   claude: "claude",

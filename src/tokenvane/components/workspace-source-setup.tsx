@@ -101,7 +101,7 @@ export function WorkspaceSourceSetup({
           {error}
         </p>
       ) : null}
-      <div className="grid gap-3 content-md:grid-cols-2 content-lg:grid-cols-4">
+      <div className="source-grid">
         {data?.detected.map((item) => (
           <div
             key={item.id}
@@ -113,11 +113,7 @@ export function WorkspaceSourceSetup({
                 <ClientLogo client={item.id} size={20} />
                 <span className="truncate">{item.label}</span>
               </span>
-              <span
-                className={
-                  item.found ? "text-primary" : "text-muted-foreground"
-                }
-              >
+              <span className="source-status" data-active={item.found}>
                 {item.found
                   ? zh
                     ? "已发现"
@@ -127,7 +123,7 @@ export function WorkspaceSourceSetup({
                     : "Not found"}
               </span>
             </div>
-            <details className="mt-3 text-[11px] text-muted-foreground">
+            <details className="mt-3 text-xs text-muted-foreground">
               <summary className="cursor-pointer">
                 {zh ? "日志路径" : "Log paths"}
               </summary>

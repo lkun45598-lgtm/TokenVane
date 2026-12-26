@@ -1020,7 +1020,7 @@ function App() {
 
   // 侧栏、⌘K 进用量统计看全部应用；只有应用页 ⋯ 进来时带应用筛选
   const openPageFromNav = (page: GlobalPage | "settings") => {
-    // 「设置」上的绿点说的是 CC Switch 有新版本，点进去直接到「关于」里的更新按钮
+    // 有新版本时，侧栏的设置入口直达更新。
     if (page === "settings" && hasUpdate) {
       openSettings("about");
       return;
@@ -1936,7 +1936,9 @@ function App() {
           >
             <Suspense fallback={<PageLoading />}>{renderContent()}</Suspense>
           </div>
-          <AutoUpdatePrompt />
+          {!(currentView === "settings" && settingsSection === "about") && (
+            <AutoUpdatePrompt />
+          )}
         </main>
       </div>
 

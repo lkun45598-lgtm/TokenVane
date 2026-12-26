@@ -119,7 +119,7 @@ function MetricCell({
           // 悬停用 group：鼠标在数字上（数字接指针事件、显示完整值）时整格也要变色
           selected
             ? "shadow-[inset_0_-1px_0_var(--text-1),0_1px_0_var(--text-1)]"
-            : "group-hover:bg-sidebar",
+            : "group-hover:bg-[var(--bg-highlight)]",
         )}
       />
       <div className="pointer-events-none relative flex min-w-0 flex-col gap-0.5">

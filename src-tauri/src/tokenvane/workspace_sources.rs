@@ -62,7 +62,7 @@ pub fn save_workspace_sources(config:LocalSources) -> Result<(),String> {
 pub fn api_records(timezone:&str)->(Vec<crate::tokenvane::unified_usage::UsageRecord>,Vec<String>,crate::tokenvane::unified_usage::SourceInfo) {
     let mut rows=vec![];let mut warnings=vec![];let mut files=0;
     let config=load().unwrap_or_default();
-    let roots=if config.api_roots.is_empty(){vec![dirs::home_dir().unwrap_or_default().join(".local/share/codex-usage/api").to_string_lossy().into_owned()]}else{config.api_roots};
+    let roots=if config.api_roots.is_empty(){vec![crate::config::get_home_dir().join(".local/share/codex-usage/api").to_string_lossy().into_owned()]}else{config.api_roots};
     for root in &roots {
         if !Path::new(root).is_dir(){continue;}
         for entry in walkdir::WalkDir::new(root).follow_links(false) {
