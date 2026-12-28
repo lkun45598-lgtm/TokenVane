@@ -1,0 +1,19 @@
+{
+  "version": "8.1.1",
+  "items": [
+    {
+      "type": "fix",
+      "zh": "修复 Antigravity 的 5 小时剩余额度和重置时间缺失问题。",
+      "zh-TW": "修正 Antigravity 的 5 小時剩餘額度和重設時間未顯示的問題。",
+      "en": "Fix missing Antigravity 5-hour quota balances and reset times.",
+      "ja": "Antigravity の 5 時間枠の残量とリセット時刻が表示されない問題を修正しました。"
+    },
+    {
+      "type": "improve",
+      "zh": "首页优先显示当前账号，方便同时查看 Codex 和 Antigravity。",
+      "zh-TW": "首頁優先顯示目前帳號，方便同時查看 Codex 和 Antigravity。",
+      "en": "Home lists active accounts first so you can see Codex and Antigravity together.",
+      "ja": "ホームで使用中のアカウントを先頭に表示し、Codex と Antigravity を一覧できます。"
+    }
+  ]
+}

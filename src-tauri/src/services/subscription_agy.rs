@@ -1,8 +1,5 @@
-//! Antigravity CLI 官方登录的剩余额度：问 agy 自己的 `/usage` 命令
-//! （`agy -p /usage --output-format json`），这条命令不调模型、不新建会话，启动 agy 要七八秒。
-//!
-//! 这是唯一的查询方式：CC Switch 不拿 agy 的令牌、也不冒充 agy 的客户端标识去问 Google，
-//! 所以只能查 agy 现在登着的那个号（别的号显示切走前最后一次查到的，见 `agy_account`）。
+//! 当前登录的 Antigravity 额度来自同账号桌面端的分组摘要或 agy 的 /usage。
+//! 两条路径都只请求额度，不发模型请求，也不自行向 Google 发送登录凭据。
 
 use std::process::{Output, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -13,6 +10,7 @@ use serde::Deserialize;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 use super::subscription::{CredentialStatus, QuotaTier, SubscriptionQuota};
+use crate::tokenvane::antigravity_usage::{query_local_hub, roots};
 
 const TOOL: &str = "agy";
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -38,6 +36,8 @@ struct UsageCommand {
 struct UsageData {
     #[serde(default)]
     groups: Vec<UsageGroup>,
+    #[serde(default)]
+    buckets: Vec<UsageBucket>,
 }
 
 #[derive(Deserialize)]
@@ -48,9 +48,15 @@ struct UsageGroup {
 
 #[derive(Deserialize)]
 struct UsageBucket {
+    #[serde(alias = "bucketId")]
     id: Option<String>,
+    #[serde(alias = "remainingFraction")]
     remaining_fraction: Option<f64>,
+    #[serde(alias = "resetTime")]
     reset_time: Option<String>,
+    #[serde(default)]
+    disabled: bool,
+    window: Option<String>,
 }
 
 /// agy 的额度分组：Gemini 一组，Claude 和 GPT 共用一组，每组各有 5 小时和每周两档；
@@ -82,28 +88,32 @@ fn parse_usage(stdout: &[u8]) -> Option<Vec<QuotaTier>> {
     if output.status.as_deref() != Some("SUCCESS") {
         return None;
     }
-    let groups = output.command?.data?.groups;
-    collect_tiers(
-        groups
-            .into_iter()
-            .flat_map(|group| group.buckets)
-            .map(|bucket| (bucket.id, bucket.remaining_fraction, bucket.reset_time)),
-    )
+    collect_tiers(output.command?.data?)
 }
 
-/// 一组额度桶（id、剩余比例、重置时间）→ 排好序的档；一档都认不出时返回 `None`。
-fn collect_tiers(
-    buckets: impl IntoIterator<Item = (Option<String>, Option<f64>, Option<String>)>,
-) -> Option<Vec<QuotaTier>> {
-    let mut tiers: Vec<QuotaTier> = buckets
+/// 分组优先。只认明确的窗口，不能从模型的下次重置时间猜出是 5 小时还是每周。
+fn collect_tiers(data: UsageData) -> Option<Vec<QuotaTier>> {
+    let mut tiers: Vec<QuotaTier> = data
+        .groups
         .into_iter()
-        .filter_map(|(id, remaining, reset_time)| {
-            let name = tier_name(id.as_deref()?)?;
-            let remaining = remaining?.clamp(0.0, 1.0);
+        .flat_map(|group| group.buckets)
+        .chain(data.buckets)
+        .filter_map(|bucket| {
+            let id = bucket.id.as_deref()?;
+            let name = tier_name(id)?;
+            let window = if id.ends_with("-5h") { "5h" } else { "weekly" };
+            if bucket.disabled || bucket.window.as_deref().is_some_and(|w| w != window) {
+                return None;
+            }
+            let remaining = bucket
+                .remaining_fraction
+                .filter(|v| (0.0..=1.0).contains(v))?;
             Some(QuotaTier {
                 name: name.to_string(),
                 utilization: (1.0 - remaining) * 100.0,
-                resets_at: reset_time,
+                resets_at: bucket
+                    .reset_time
+                    .filter(|v| chrono::DateTime::parse_from_rfc3339(v).is_ok()),
                 used_value_usd: None,
                 max_value_usd: None,
             })
@@ -113,7 +123,59 @@ fn collect_tiers(
         return None;
     }
     tiers.sort_by_key(|tier| sort_order(&tier.name));
+    tiers.dedup_by(|a, b| a.name == b.name);
     Some(tiers)
+}
+
+/// 桌面摘要不带账号。必须在同一实例查询前后核对登录，避免从其他实例或
+/// 切号中的旧会话拿到额度。原始状态、账号邮箱和会话密钥都不写入额度缓存。
+fn desktop_quota(email: &str, homes: Vec<std::path::PathBuf>) -> Option<SubscriptionQuota> {
+    let email = email.trim();
+    if email.is_empty() {
+        return None;
+    }
+    query_local_hub(homes, |hub| {
+        let matches = |status: &serde_json::Value| {
+            status
+                .pointer("/userStatus/email")
+                .and_then(|v| v.as_str())
+                .is_some_and(|value| value.trim().eq_ignore_ascii_case(email))
+        };
+        let status = hub.status()?;
+        if !matches(&status) {
+            return None;
+        }
+        #[derive(Deserialize)]
+        struct Summary {
+            response: UsageData,
+        }
+        let summary: Summary = serde_json::from_value(hub.quota_summary()?).ok()?;
+        let tiers = collect_tiers(summary.response)?;
+        if !matches(&hub.status()?) {
+            return None;
+        }
+        let plan = status
+            .pointer("/userStatus/planStatus/planInfo/planName")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned);
+        Some(success(tiers, plan))
+    })
+}
+
+pub(crate) async fn current_account_quota(
+    email: Option<String>,
+) -> Result<SubscriptionQuota, String> {
+    // agy_quota 已排除了网关和非当前账号。先查已运行的桌面端，失败再走 CLI。
+    if let Some(email) = email {
+        if let Some(quota) = tokio::task::spawn_blocking(move || desktop_quota(&email, roots()))
+            .await
+            .map_err(|_| "Antigravity desktop quota query failed".to_string())?
+        {
+            return Ok(quota);
+        }
+    }
+    get_agy_subscription_quota().await
 }
 
 #[derive(Debug)]
@@ -252,7 +314,11 @@ pub(crate) async fn get_agy_subscription_quota() -> Result<SubscriptionQuota, St
             "Antigravity did not return quota. Sign in with agy and try again.".to_string(),
         ));
     };
-    Ok(SubscriptionQuota {
+    Ok(success(tiers, None))
+}
+
+fn success(tiers: Vec<QuotaTier>, plan_name: Option<String>) -> SubscriptionQuota {
+    SubscriptionQuota {
         tool: TOOL.to_string(),
         credential_status: CredentialStatus::Valid,
         credential_message: None,
@@ -261,10 +327,10 @@ pub(crate) async fn get_agy_subscription_quota() -> Result<SubscriptionQuota, St
         extra_usage: None,
         reset_credits: None,
         credits_balance: None,
-        plan_name: None,
+        plan_name,
         error: None,
         queried_at: Some(now_millis()),
-    })
+    }
 }
 
 fn now_millis() -> i64 {
@@ -314,6 +380,95 @@ mod tests {
         assert_eq!(used, [0.0, 25.0, 20.0, 100.0, 90.0]);
         assert_eq!(tiers[1].resets_at.as_deref(), Some("2026-10-27T15:13:36Z"));
         assert_eq!(tiers[2].resets_at.as_deref(), Some("2026-10-27T18:00:00Z"));
+    }
+
+    #[test]
+    fn only_explicit_valid_windows_are_counted_once() {
+        let data: UsageData = serde_json::from_value(serde_json::json!({
+            "groups": [{"buckets": [
+                {"bucketId":"gemini-5h","remainingFraction":0,"resetTime":"invalid"},
+                {"bucketId":"gemini-weekly","remainingFraction":1.2},
+                {"bucketId":"3p-5h","remainingFraction":0.3,"disabled":true},
+                {"bucketId":"3p-weekly","window":"5h","remainingFraction":1},
+                {"bucketId":"gemini-argon-wtu-weekly","resetTime":"2026-12-28T13:21:06Z"},
+                {"bucketId":"unknown","remainingFraction":0.4}
+            ]}],
+            "buckets":[{"bucketId":"gemini-5h","remainingFraction":1}]
+        }))
+        .unwrap();
+        let tiers = collect_tiers(data).unwrap();
+        assert_eq!(tiers.len(), 1);
+        assert_eq!(tiers[0].utilization, 100.);
+        assert!(tiers[0].resets_at.is_none());
+    }
+
+    #[tokio::test]
+    async fn desktop_requires_same_login_before_and_after_the_grouped_summary() {
+        use axum::{http::HeaderMap, routing::post, Json, Router};
+        use serde_json::json;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path().join("daemon");
+        std::fs::create_dir(&dir).unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        std::fs::write(
+            dir.join("hub_test.json"),
+            json!({
+                "httpPort": listener.local_addr().unwrap().port(), "csrfToken": "test-only"
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let reads = Arc::new(AtomicUsize::new(0));
+        let count = reads.clone();
+        let api = Router::new()
+            .route("/GetUserStatus", post(move || {
+                let n = count.fetch_add(1, Ordering::SeqCst);
+                let email = if n == 4 { "other@example.org" } else { "active@example.org" };
+                async move { Json(json!({"userStatus":{
+                    "email": email, "planStatus":{"planInfo":{"planName":"Pro"}}
+                }})) }
+            }))
+            .route("/RetrieveUserQuotaSummary", post(|headers: HeaderMap| async move {
+                assert_eq!(headers["x-codeium-csrf-token"], "test-only");
+                Json(json!({"response":{"groups":[
+                    {"buckets":[
+                        {"bucketId":"gemini-weekly","window":"weekly","remainingFraction":0.98},
+                        {"bucketId":"gemini-5h","window":"5h","remainingFraction":0.75,"resetTime":"2026-12-28T13:21:06Z"}
+                    ]},
+                    {"buckets":[
+                        {"bucketId":"3p-weekly","window":"weekly","remainingFraction":1},
+                        {"bucketId":"3p-5h","window":"5h","remainingFraction":1}
+                    ]}
+                ]}}))
+            }));
+        let app = Router::new().nest("/exa.language_server_pb.LanguageServerService", api);
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        tokio::task::spawn_blocking(move || {
+            let query = |email| desktop_quota(email, vec![home.path().to_owned()]);
+            assert!(query("other@example.org").is_none());
+            assert_eq!(reads.load(Ordering::SeqCst), 1);
+            let quota = query("Active@example.org").unwrap();
+            assert_eq!(quota.plan_name.as_deref(), Some("Pro"));
+            assert_eq!(quota.tiers.len(), 4);
+            assert_eq!(quota.tiers[0].name, TIER_AGY_GEMINI_FIVE_HOUR);
+            assert_eq!(quota.tiers[0].utilization, 25.);
+            assert_eq!(
+                quota.tiers[0].resets_at.as_deref(),
+                Some("2026-12-28T13:21:06Z")
+            );
+            assert_eq!(quota.tiers[2].name, TIER_AGY_THIRD_PARTY_FIVE_HOUR);
+            assert!(quota.tiers[2].resets_at.is_none());
+            let saved = serde_json::to_string(&quota).unwrap();
+            assert!(!saved.contains("example.org") && !saved.contains("test-only"));
+            assert!(query("active@example.org").is_none());
+            assert_eq!(reads.load(Ordering::SeqCst), 5);
+        })
+        .await
+        .unwrap();
+        server.abort();
     }
 
     /// 网关在用时不起 agy：直接按「没有凭据」返回，不会把空的额度组报成「没登录」。

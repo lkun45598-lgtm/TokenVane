@@ -1,6 +1,6 @@
 {
   "name": "tokenvane",
-  "version": "8.1.0",
+  "version": "8.1.1",
   "description": "TokenVane: client management and cross-device usage analytics, based on CC Switch.",
   "type": "module",
   "scripts": {
@@ -14,7 +14,7 @@
     "format:check": "prettier --check \"src/**/*.{js,jsx,ts,tsx,css,json}\" \"tests/**/*.{ts,tsx}\"",
     "knip": "knip",
     "test:unit": "vitest run",
-    "test:tokenvane": "vitest run src/tokenvane tests/components/AuthCenterPanel.test.tsx tests/components/AuthCenterGroups.test.tsx tests/components/CodexOAuthSection.test.tsx tests/hooks/useManagedAuth.test.tsx tests/config/whatsNewEntries.test.ts tests/lib/whatsNew.test.ts tests/components/WhatsNewNotice.test.tsx tests/contexts/UpdateContext.autoUpdate.test.tsx tests/components/AutoUpdatePrompt.test.tsx tests/components/NewLayoutDialog.test.tsx tests/components/SettingsDialog.test.tsx tests/integration/SettingsDialog.test.tsx",
+    "test:tokenvane": "vitest run src/tokenvane tests/components/AgyAccountQuota.test.tsx src/components/quota/AccountQuotaOverview.test.tsx tests/components/AuthCenterPanel.test.tsx tests/components/AuthCenterGroups.test.tsx tests/components/CodexOAuthSection.test.tsx tests/hooks/useManagedAuth.test.tsx tests/config/whatsNewEntries.test.ts tests/lib/whatsNew.test.ts tests/components/WhatsNewNotice.test.tsx tests/contexts/UpdateContext.autoUpdate.test.tsx tests/components/AutoUpdatePrompt.test.tsx tests/components/NewLayoutDialog.test.tsx tests/components/SettingsDialog.test.tsx tests/integration/SettingsDialog.test.tsx",
     "test:unit:watch": "vitest watch",
     "test:e2e": "wdio run e2e/wdio.conf.ts"
   },

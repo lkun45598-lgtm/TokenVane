@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import dayjs from "dayjs";
 import type { TFunction } from "i18next";
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -58,7 +59,7 @@ export interface AccountQuotaRow {
 
 /** 额度列要画的东西：成功按档画条；查询失败写「额度查询失败」+ 原因；查成功但没有额度时写一句灰字；null 表示不显示 */
 export type AccountQuotaState =
-  | { kind: "rows"; rows: AccountQuotaRow[] }
+  | { kind: "rows"; rows: AccountQuotaRow[]; notice?: string }
   | { kind: "failed"; reason: string }
   | { kind: "note"; text: string }
   | { kind: "loading" }
@@ -140,6 +141,9 @@ export function AccountQuotaColumn({
           state.kind !== "rows" && "auth-quota-col-static",
         )}
       >
+        {state.kind === "rows" && state.notice && (
+          <span className="text-caption text-fg-3">{state.notice}</span>
+        )}
         {state.kind === "rows" &&
           state.rows.map(({ label, line }) =>
             line.breakdown ? (
@@ -512,7 +516,7 @@ export function KimiAccountQuota({
 }
 
 /**
- * Antigravity 账号的剩余额度：只有 agy 当前登着的号能经 `/usage` 实时刷新；
+ * Antigravity 账号的剩余额度：只有当前账号能经本机桌面端或 CLI 实时刷新；
  * 其他号纯本地只读切走前保存的 `last_quota` 快照（不读钥匙串、不起 agy），
  * 右侧 ↻ 置灰禁用，从没查到过时提示切过去才能查。
  */
@@ -562,12 +566,38 @@ function CurrentAgyAccountQuota({
     refetch,
     manualIdle,
   } = useAgyAccountQuota(accountId, { enabled: true, autoQuery: false });
+  const unavailable = quota?.credentialStatus === "not_found";
+  const { data: previous } = useAgyAccountLastQuota(accountId, unavailable);
+  const cached = unavailable && previous?.success ? previous : null;
+  const shown = cached ?? quota;
+  let state = subscriptionQuotaState(t, shown, loading, i18n.language, display);
+  if (unavailable) {
+    if (state?.kind === "rows") {
+      state.notice = t("authCenter.agy.quotaCached", {
+        defaultValue: "上次记录，打开 Antigravity 后刷新",
+      });
+    } else {
+      state = {
+        kind: "note",
+        text: t("authCenter.agy.quotaUnavailable", {
+          defaultValue: "请打开并登录 Antigravity 后刷新",
+        }),
+      };
+    }
+  }
+  if (state?.kind === "rows") {
+    for (const { line } of state.rows) {
+      if (line.resetsAt && dayjs(line.resetsAt).isValid()) {
+        line.detail = dayjs(line.resetsAt).format("YYYY-MM-DD HH:mm");
+      }
+    }
+  }
   return (
     <AccountQuotaColumn
       variant={variant}
       login={login}
-      state={subscriptionQuotaState(t, quota, loading, i18n.language, display)}
-      queriedAt={quota?.queriedAt ?? null}
+      state={state}
+      queriedAt={shown?.queriedAt ?? null}
       loading={loading}
       onRefresh={() => void refetch()}
       idle={manualIdle}

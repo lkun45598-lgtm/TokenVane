@@ -115,6 +115,54 @@ describe("AgyAccountQuota", () => {
     mocks.authGetStatus.mockReset();
   });
 
+  it.each(["overview", "table"] as const)("keeps all four desktop quota windows in %s", async (variant) => {
+    mocks.getSettings.mockResolvedValue({ officialQuotaManualOnly: false });
+    const reset = new Date(Date.now() + 3_600_000).toISOString();
+    mocks.getAgyAccountQuota.mockResolvedValue(makeQuota({ tiers: [
+      { name: "agy_gemini_five_hour", utilization: 5, resetsAt: reset },
+      { name: "agy_gemini_weekly", utilization: 2, resetsAt: reset },
+      { name: "agy_third_party_five_hour", utilization: 0, resetsAt: null },
+      { name: "agy_third_party_weekly", utilization: 100, resetsAt: null },
+    ] }));
+    render(<AgyAccountQuota accountId="active" login="desktop" isCurrent variant={variant} />, {
+      wrapper: wrapperFor(newClient()),
+    });
+    const role = variant === "overview" ? "progressbar" : "meter";
+    const bars = await screen.findAllByRole(role);
+    expect(bars.map((bar) => bar.getAttribute("aria-valuenow"))).toEqual(["95", "98", "100", "0"]);
+    for (const label of ["Gemini 5 小时", "Gemini 每周", "Claude/GPT 5 小时", "Claude/GPT 每周"]) {
+      expect(screen.getByText(label)).toBeVisible();
+    }
+    if (variant === "overview") expect(screen.getAllByText("未提供恢复时间")).toHaveLength(2);
+    expect(mocks.getAgyAccountLastQuota).not.toHaveBeenCalled();
+  });
+
+  it("explains missing desktop quota, shows only the matching snapshot and permits retry", async () => {
+    mocks.getSettings.mockResolvedValue({ officialQuotaManualOnly: false });
+    mocks.getAgyAccountQuota.mockResolvedValueOnce(NOT_FOUND_QUOTA).mockResolvedValue(makeQuota());
+    mocks.getAgyAccountLastQuota.mockResolvedValue(makeQuota());
+    render(<AgyAccountQuota accountId="active" login="desktop" isCurrent variant="overview" />, {
+      wrapper: wrapperFor(newClient()),
+    });
+    expect(await screen.findByText(zh.authCenter.agy.quotaCached)).toBeVisible();
+    expect(mocks.getAgyAccountLastQuota).toHaveBeenCalledWith("active");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "70");
+    fireEvent.click(screen.getByRole("button", { name: "刷新 desktop 的额度" }));
+    await waitFor(() => expect(screen.queryByText(zh.authCenter.agy.quotaCached)).toBeNull());
+  });
+
+  it("keeps refresh visible without a desktop, CLI or snapshot", async () => {
+    mocks.getSettings.mockResolvedValue({ officialQuotaManualOnly: false });
+    mocks.getAgyAccountQuota.mockResolvedValue(NOT_FOUND_QUOTA);
+    mocks.getAgyAccountLastQuota.mockResolvedValue(null);
+    render(<AgyAccountQuota accountId="active" login="desktop" isCurrent />, {
+      wrapper: wrapperFor(newClient()),
+    });
+    expect(await screen.findByText(zh.authCenter.agy.quotaUnavailable)).toBeVisible();
+    expect(screen.getByRole("button", { name: "刷新 desktop 的额度" })).toHaveAttribute("aria-disabled", "false");
+    expect(screen.queryByRole("meter")).toBeNull();
+  });
+
   it("shows stored local snapshot with a disabled refresh button for non-current accounts even in manual-only mode", async () => {
     const user = userEvent.setup();
     mocks.getSettings.mockResolvedValue({ officialQuotaManualOnly: true });

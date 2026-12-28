@@ -5,13 +5,15 @@ import type { UsageRecord } from "./lib/unified-usage";
 
 const fixture = vi.hoisted(() => ({
   records: [] as UsageRecord[],
+  services: [] as { data: { accounts: { id: string; login: string; is_default: boolean }[] } }[],
   setScope: vi.fn(),
   setRange: vi.fn(),
   setAnalysisTab: vi.fn(),
   refresh: vi.fn(),
 }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "zh" } }) }));
-vi.mock("@tanstack/react-query", () => ({ useQueries: () => [] }));
+vi.mock("@tanstack/react-query", () => ({ useQueries: () => fixture.services }));
+vi.mock("./components/client-logo", () => ({ ClientLogo: () => null }));
 vi.mock("@/components/shell/AppPageHeader", () => ({
   AppPageHeader: ({ title }: { title: string }) => <header>{title}</header>,
 }));
@@ -49,9 +51,25 @@ const record = (date: string, amount: number): UsageRecord => ({
 });
 beforeEach(() => {
   fixture.records = [];
+  fixture.services = [];
   vi.clearAllMocks();
 });
 describe("Home", () => {
+  it("keeps the active Antigravity account next to Codex ahead of inactive accounts", () => {
+    fixture.services = [
+      { data: { accounts: [
+        { id: "other", login: "saved", is_default: false },
+        { id: "codex", login: "current", is_default: true },
+      ] } },
+      { data: { accounts: [] } },
+      { data: { accounts: [{ id: "agy", login: "desktop", is_default: true }] } },
+    ];
+    render(<HomePage onOpenPage={vi.fn()} />);
+    const cards = screen.getByRole("region", { name: "账号额度列表" }).querySelectorAll("article");
+    expect(Array.from(cards, (card) => card.querySelector("p")?.textContent))
+      .toEqual(["current", "desktop", "saved"]);
+    expect(cards[1]).toHaveTextContent("Antigravity");
+  });
   it("gives new users a direct data-connection action without requiring provider setup", () => {
     const navigate = vi.fn();
     render(<HomePage onOpenPage={navigate} />);

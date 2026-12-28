@@ -68,7 +68,7 @@ export const config: WebdriverIO.Config = {
         language: "zh",
         firstRunNoticeConfirmed: true,
         newLayoutNoticeConfirmed: true,
-        whatsNewSeenVersion: "8.1.0",
+        whatsNewSeenVersion: "8.1.1",
         minimizeToTray: false,
         officialQuotaManualOnly: true,
       }),

@@ -45,6 +45,9 @@ export function AccountQuotaOverview({
   const ago = queriedAt ? formatRelativeTime(queriedAt, now, t) : "";
   return (
     <div className="home-quota-overview" data-testid="home-quota-overview">
+      {state.kind === "rows" && state.notice ? (
+        <p className="home-quota-message">{state.notice}</p>
+      ) : null}
       {windows.length ? (
         <div className="home-quota-windows">
           {windows.map(({ label, line }) => (

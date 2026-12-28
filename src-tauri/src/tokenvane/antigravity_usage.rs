@@ -251,10 +251,52 @@ fn parse_quota(value: &serde_json::Value) -> Result<QuotaSnapshot, String> {
     Ok(QuotaSnapshot { checked_at: Utc::now().to_rfc3339(), plan, models })
 }
 
-fn query_quota() -> Result<QuotaSnapshot, String> {
-    let client = reqwest::blocking::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none()).connect_timeout(Duration::from_millis(350)).timeout(Duration::from_secs(12)).build().map_err(|_| "无法创建本机额度连接")?;
+/// One local Antigravity instance. Never forward its CSRF header through a
+/// proxy/redirect or log response bodies (GetUserStatus includes identity data).
+pub(crate) struct LocalHub<'a> {
+    client: &'a reqwest::blocking::Client,
+    port: u16,
+    token: &'a str,
+    deadline: Instant,
+}
+
+impl LocalHub<'_> {
+    fn read(&self, method: &str) -> Option<serde_json::Value> {
+        const LIMIT: u64 = 4 * 1024 * 1024;
+        let remaining = self.deadline.checked_duration_since(Instant::now())?;
+        let response = self.client
+            .post(format!("http://127.0.0.1:{}/exa.language_server_pb.LanguageServerService/{method}", self.port))
+            .timeout(remaining.min(Duration::from_secs(8)))
+            .header("x-codeium-csrf-token", self.token)
+            .json(&serde_json::json!({}))
+            .send().ok()?;
+        if !response.status().is_success() { return None; }
+        let mut bytes = vec![];
+        response.take(LIMIT + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > LIMIT { return None; }
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    pub(crate) fn status(&self) -> Option<serde_json::Value> {
+        self.read("GetUserStatus")
+    }
+
+    pub(crate) fn quota_summary(&self) -> Option<serde_json::Value> {
+        self.read("RetrieveUserQuotaSummary")
+    }
+}
+
+pub(crate) fn query_local_hub<T>(
+    roots: Vec<PathBuf>,
+    query: impl Fn(&LocalHub<'_>) -> Option<T>,
+) -> Option<T> {
+    let client = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_millis(350))
+        .build().ok()?;
     let mut daemons = vec![];
-    for root in roots() {
+    for root in roots {
         if let Ok(entries) = fs::read_dir(root.join("daemon")) {
             for entry in entries.flatten() {
                 if entry.file_name().to_string_lossy().starts_with("hub_") && entry.path().extension().is_some_and(|ext| ext == "json") { daemons.push(entry.path()); }
@@ -262,24 +304,23 @@ fn query_quota() -> Result<QuotaSnapshot, String> {
         }
     }
     daemons.sort_by_key(|path| std::cmp::Reverse(fs::metadata(path).and_then(|meta| meta.modified()).ok()));
-    let started = Instant::now();
+    let deadline = Instant::now() + Duration::from_secs(18);
     for path in daemons.into_iter().take(12) {
-        if started.elapsed() >= Duration::from_secs(18) { break; }
+        if Instant::now() >= deadline { break; }
         let metadata = match fs::read(&path) { Ok(bytes) if bytes.len() < 16384 => bytes, _ => continue };
         let daemon: serde_json::Value = match serde_json::from_slice(&metadata) { Ok(value) => value, Err(_) => continue };
         let port = match daemon.get("httpPort").and_then(|value| value.as_u64()).and_then(|value| u16::try_from(value).ok()).filter(|value| *value > 0) { Some(port) => port, None => continue };
         let token = match daemon.get("csrfToken").and_then(|value| value.as_str()).filter(|value| !value.is_empty() && value.len() < 1024) { Some(token) => token, None => continue };
-        // Always loopback. Never persist the daemon token or log a response body,
-        // which also contains account identity and unrelated authentication state.
-        let response = client.post(format!("http://127.0.0.1:{port}/exa.language_server_pb.LanguageServerService/GetUserStatus")).timeout(Duration::from_secs(18).saturating_sub(started.elapsed()).min(Duration::from_secs(8))).header("x-codeium-csrf-token", token).json(&serde_json::json!({})).send();
-        if let Ok(response) = response {
-            if !response.status().is_success() { continue; }
-            let mut bytes = vec![];
-            if response.take(4 * 1024 * 1024 + 1).read_to_end(&mut bytes).is_err() || bytes.len() > 4 * 1024 * 1024 { continue; }
-            if let Ok(value) = serde_json::from_slice(&bytes) { return parse_quota(&value); }
+        if let Some(result) = query(&LocalHub { client: &client, port, token, deadline }) {
+            return Some(result);
         }
     }
-    Err("无法读取 Antigravity 额度。请先打开并登录 Antigravity，然后重试；历史用量仍可查看".into())
+    None
+}
+
+fn query_quota() -> Result<QuotaSnapshot, String> {
+    query_local_hub(roots(), |hub| Some(parse_quota(&hub.status()?)))
+        .unwrap_or_else(|| Err("无法读取 Antigravity 额度。请先打开并登录 Antigravity，然后重试，历史用量仍可查看".into()))
 }
 
 #[tauri::command]

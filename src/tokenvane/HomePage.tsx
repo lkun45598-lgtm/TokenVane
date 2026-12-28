@@ -95,12 +95,15 @@ export default function HomePage({
       staleTime: 60_000,
     })),
   });
-  const accounts = accountQueries.flatMap((query, index) =>
-    (query.data?.accounts ?? []).map((account) => ({
-      ...account,
-      provider: AUTH_SERVICES[index],
-    })),
-  );
+  // Keep active services together even when one provider has many saved accounts.
+  const accounts = accountQueries
+    .flatMap((query, index) =>
+      (query.data?.accounts ?? []).map((account) => ({
+        ...account,
+        provider: AUTH_SERVICES[index],
+      })),
+    )
+    .sort((a, b) => Number(b.is_default) - Number(a.is_default));
   const clients = useMemo(
     () => new Set(selected.map((row) => row.client)).size,
     [selected],
@@ -341,6 +344,9 @@ export default function HomePage({
                       >
                         <div className="mb-3 flex min-w-0 items-center gap-2">
                           <ClientLogo service={account.provider} size={20} />
+                          {account.provider === "agy_oauth" ? (
+                            <span className="shrink-0 text-sm font-medium">Antigravity</span>
+                          ) : null}
                           <p className="truncate text-sm" title={account.login}>
                             {account.login}
                           </p>

@@ -46,14 +46,14 @@ pub(crate) async fn resolve_login_surface() -> LoginSurface {
     .unwrap_or(LoginSurface::Missing)
 }
 
-/// 界面上的额度查询在这么短的时间里重复时，直接用上一次 `/usage` 的结果，免得同时起好几个 agy。
+/// 界面上的额度查询在这么短的时间里重复时，直接复用同一账号的上一次结果。
 pub(crate) const QUOTA_REUSE_INTERACTIVE: Duration = Duration::from_secs(20);
 /// 失败或未检测到 agy 的结果仅做短时复用，避免并发或托盘悬停反复拉起 agy，又不至于把失败卡太久。
 const QUOTA_FAILURE_REUSE: Duration = Duration::from_secs(20);
 
 pub struct AgyAccountState(pub Arc<AgyAccountManager>);
 
-/// 上一次 `/usage` 的结果：查的时候 agy 登着哪个号、什么时候查的。查询期间持锁，
+/// 上一次额度查询的结果：查的时候 agy 登着哪个号、什么时候查的。查询期间持锁，
 /// 同时来的请求排队等这一次的结果，不另起 agy。
 struct LiveQuery {
     account_id: Option<String>,
@@ -63,8 +63,7 @@ struct LiveQuery {
 
 static LAST_LIVE_QUERY: LazyLock<Mutex<Option<LiveQuery>>> = LazyLock::new(|| Mutex::new(None));
 
-/// 授权中心逐个账号、以及绑了账号的官方卡显示的剩余额度。agy 正登着这个号时问 agy 的
-/// `/usage`；别的号返回切走前最后一次查到的（没查到过时为「没有凭据」，界面不显示）。
+/// 账号页和首页共用。当前账号读取桌面端或 CLI，其他账号只读各自的快照。
 #[tauri::command(rename_all = "camelCase")]
 pub async fn agy_account_quota(
     app: tauri::AppHandle,
@@ -136,7 +135,7 @@ fn snapshot_only(gateway_in_use: bool, requested: Option<&str>, current: Option<
     gateway_in_use || requested.is_some_and(|requested| current != Some(requested))
 }
 
-/// Antigravity 官方登录的额度，只问 agy 自己的 `/usage`（不用 agy 的身份发请求）。
+/// Antigravity 官方登录的额度，优先查同账号的桌面端，再尝试 agy 的 /usage。
 /// 不指定账号就是 agy 现在登着的号；指定的号不是 agy 当前登录、或者网关在用时，返回它最后
 /// 一次查到的。`reuse` 内查过同一个号就不再起 agy。查成功的结果按账号记下。
 pub(crate) async fn agy_quota(
@@ -162,7 +161,18 @@ pub(crate) async fn agy_quota(
         &LAST_LIVE_QUERY,
         current.as_deref(),
         reuse,
-        crate::services::subscription_agy::get_agy_subscription_quota,
+        || async {
+            let email = match &current {
+                Some(id) => manager
+                    .list()
+                    .await
+                    .into_iter()
+                    .find(|account| &account.id == id)
+                    .and_then(|account| account.email),
+                None => None,
+            };
+            crate::services::subscription_agy::current_account_quota(email).await
+        },
         || async { manager.current_account_id().await == current },
     )
     .await?;

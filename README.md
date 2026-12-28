@@ -46,6 +46,8 @@ TokenVane 支持 Windows 和 macOS。它读取 Codex、Claude Code、DeepSeek Ha
 
 订阅额度见「账号与额度」，实际扣费以服务商账单为准。请勿重复加上「请求与性能」中的代理用量。
 
+**Antigravity 额度**　打开 Antigravity 桌面端，确认登录的账号与 TokenVane 当前账号一致。首页可同时查看 Codex 和 Antigravity。Gemini 与 Claude/GPT 的 5 小时、每周剩余额度和重置时间以服务返回的数据为准。
+
 <details>
 <summary>切换 Codex 后仍显示原账号</summary>
 
