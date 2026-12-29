@@ -5,6 +5,7 @@ use std::{collections::{BTreeMap, BTreeSet}, fs, io::{Read, Write}, path::{Path,
 use tauri::Manager;
 
 const COLLECTOR: &str = include_str!("../../../scripts/remote_usage_collector.py");
+const SYNC_TIMEOUT_SECS: u64 = 240;
 const OUTPUT_LIMIT: u64 = 96 * 1024 * 1024;
 static SYNCING: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 
@@ -233,7 +234,7 @@ fn run_ssh(root: &Path, source: &Source, previous: &Snapshot) -> Result<Snapshot
         return Ok(snapshot);
     }
     let known: BTreeMap<_, _> = previous.files.iter().map(|(key, file)| (key, file.fingerprint)).collect();
-    let config = serde_json::json!({"timezone": crate::tokenvane::date::resolve_app_timezone(), "projectRoots":source.project_roots, "extraRoots":source.extra_roots, "known":known, "compress":true});
+    let config = serde_json::json!({"timezone": crate::tokenvane::date::resolve_app_timezone(), "projectRoots":source.project_roots, "extraRoots":source.extra_roots, "known":known, "compress":true, "timeoutSeconds":SYNC_TIMEOUT_SECS});
     let mut request = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
     request.write_all(&serde_json::to_vec(&config).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let encoded = STANDARD.encode(request.finish().map_err(|e| e.to_string())?);
@@ -267,7 +268,7 @@ fn run_ssh(root: &Path, source: &Source, previous: &Snapshot) -> Result<Snapshot
     let started = Instant::now();
     let exit = loop {
         if let Some(exit) = child.try_wait().map_err(|e| e.to_string())? { break exit; }
-        if started.elapsed() > Duration::from_secs(240) {
+        if started.elapsed() > Duration::from_secs(SYNC_TIMEOUT_SECS) {
             let _ = child.kill(); let _ = child.wait();
             let _ = writer.join(); let _ = output.join(); let _ = errors.join();
             return Err("同步超过 4 分钟，已保留上次缓存。请缩小附加日志目录后重试".into());

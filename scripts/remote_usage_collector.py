@@ -15,6 +15,7 @@ import sys
 
 VERSION = 1
 PARSER_VERSION = 5
+API_PARSER_VERSION = 6  # Revisit cached API trajectories, not unrelated CLI sessions.
 FIELDS = ('input', 'cached', 'written', 'output')
 
 
@@ -117,7 +118,13 @@ def parse_file(path, kind, project, diagnostics=None):
                 model = payload.get('model') or model
                 cwd = payload.get('cwd') or cwd
                 continue
-            day = date_key(row.get('timestamp') or row.get('ts'))
+            when = row.get('timestamp') or row.get('ts')
+            # Preserve the existing timestamp/ts parsers and their record IDs.
+            trajectory = (when is None and kind == 'api' and row.get('kind') == 'model_response'
+                          and isinstance(row.get('usage'), dict))
+            if trajectory:
+                when = row.get('time')
+            day = date_key(when)
             if not day:
                 continue
             if row.get('type') == 'event_msg' and payload.get('type') == 'token_count':
@@ -147,6 +154,24 @@ def parse_file(path, kind, project, diagnostics=None):
                 else:
                     continue
                 client = 'codex'
+            elif trajectory:
+                # A trajectory's event id is local to a run. Only response
+                # ids are global; the same event number recurs across runs.
+                usage = counters(row['usage'])
+                model = row.get('model') or 'unknown'
+                response_id = row.get('response_id') or row.get('request_id')
+                if response_id:
+                    key = 'response:' + str(response_id)
+                elif row.get('case_id') and row.get('phase_id') and row.get('id'):
+                    identity = [row['case_id'], row['phase_id'], row['id'], when]
+                    encoded = json.dumps(identity, sort_keys=True, separators=(',', ':'))
+                    key = 'trajectory:' + hashlib.sha256(encoded.encode('utf-8')).hexdigest()
+                else:
+                    key = 'log:{}:{}'.format(str(path), index)
+                client = 'api'
+                cwd = row.get('cwd') or row.get('project') or project
+                if isinstance(cwd, dict):
+                    cwd = project
             else:
                 message = row.get('message')
                 if not isinstance(message, dict):
@@ -173,7 +198,7 @@ def parse_file(path, kind, project, diagnostics=None):
                     cwd = project
             if not any(usage) or str(model).startswith('<'):
                 continue
-            record = {'id': key, 'date': day, 'timestamp': timestamp_ms(row.get('timestamp') or row.get('ts')), 'client': client, 'model': str(model),
+            record = {'id': key, 'date': day, 'timestamp': timestamp_ms(when), 'client': client, 'model': str(model),
                       'project': str(cwd), 'usage': usage}
             # A retained experiment home proves the host project, while a
             # container's shared /benchmark/run/repo does not identify a project.
@@ -191,6 +216,38 @@ def parse_file(path, kind, project, diagnostics=None):
     return list(records.values())
 
 
+def log_candidates(root, experiment, warnings):
+    # os.walk classifies every symlink by stat'ing its target before yielding
+    # filenames. Experiment inputs can point to thousands of cold data files.
+    # Open the configured root (it may itself be a link), but never descend
+    # through directory links. Only candidate log links need target lookups.
+    excluded = {'.git', 'node_modules', '__pycache__', '.venv', 'venv',
+                'input', 'public_inputs', 'public-inputs'}
+    if experiment:
+        excluded.update(('mock', 'mock2', 'fixtures', '__fixtures__'))
+    pending = [root]
+    while pending:
+        folder = pending.pop()
+        children, logs = [], []
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if entry.name not in excluded:
+                                children.append(entry.name)
+                        elif entry.name.endswith('.jsonl'):
+                            logs.append(entry.name)
+                    except OSError:
+                        warnings.append('Cannot inspect {}'.format(entry.path))
+        except OSError:
+            warnings.append('Cannot enumerate {}'.format(folder))
+        # Preserve the deterministic top-down traversal of the old collector.
+        pending.extend(folder / name for name in sorted(children, reverse=True))
+        for name in sorted(logs):
+            yield folder / name
+
+
 def discover(config):
     found = {}
     roots = []
@@ -202,31 +259,25 @@ def discover(config):
         if not path.is_dir():
             return
         roots.append(str(path))
-        for folder, dirs, files in os.walk(str(path)):
-            dirs[:] = sorted(d for d in dirs if d not in ('.git', 'node_modules', '__pycache__', '.venv', 'venv', 'input', 'public_inputs', 'public-inputs'))
+        for file in log_candidates(path, kind == 'experiment', warnings):
+            name = file.name
             if kind == 'experiment':
-                dirs[:] = [name for name in dirs if name not in ('mock', 'mock2', 'fixtures', '__fixtures__')]
-            for name in sorted(files):
-                file = pathlib.Path(folder) / name
-                if not name.endswith('.jsonl'):
-                    continue
-                if kind == 'experiment':
-                    if '/.claude/projects/' in file.as_posix():
-                        file_kind = 'claude-code'
-                    elif '/.codex/sessions/' in file.as_posix() or '/.codex/archived_sessions/' in file.as_posix():
-                        file_kind = 'codex'
-                    elif name in ('trajectory.jsonl', 'analyzer_trajectory.jsonl', 'usage.jsonl', 'token_usage.jsonl', 'api-usage.jsonl'):
-                        file_kind = 'api'
-                    else:
-                        continue
+                if '/.claude/projects/' in file.as_posix():
+                    file_kind = 'claude-code'
+                elif '/.codex/sessions/' in file.as_posix() or '/.codex/archived_sessions/' in file.as_posix():
+                    file_kind = 'codex'
+                elif name in ('trajectory.jsonl', 'analyzer_trajectory.jsonl', 'usage.jsonl', 'token_usage.jsonl', 'api-usage.jsonl'):
+                    file_kind = 'api'
                 else:
-                    file_kind = kind
-                try:
-                    resolved = file.resolve()
-                    if resolved.is_file():
-                        found[str(resolved)] = (resolved, file_kind, project or str(path))
-                except OSError:
-                    warnings.append('Cannot read {}'.format(file))
+                    continue
+            else:
+                file_kind = kind
+            try:
+                resolved = file.resolve()
+                if resolved.is_file():
+                    found[str(resolved)] = (resolved, file_kind, project or str(path))
+            except (OSError, RuntimeError):
+                warnings.append('Cannot read {}'.format(file))
 
     add_root(home / '.codex/sessions', 'codex')
     add_root(home / '.codex/archived_sessions', 'codex')
@@ -311,7 +362,8 @@ def collect(config):
     for key, (path, kind, project) in sorted(found.items()):
         try:
             stat = path.stat()
-            fingerprint = [stat.st_mtime_ns, stat.st_size, PARSER_VERSION]
+            version = API_PARSER_VERSION if kind == 'api' else PARSER_VERSION
+            fingerprint = [stat.st_mtime_ns, stat.st_size, version]
             if known.get(key) == fingerprint:
                 reused += 1
                 continue
@@ -322,7 +374,7 @@ def collect(config):
             # If a writer appended mid-scan, do not cache this result as unchanged.
             after = path.stat()
             if after.st_mtime_ns != stat.st_mtime_ns or after.st_size != stat.st_size:
-                fingerprint = [0, 0, PARSER_VERSION]
+                fingerprint = [0, 0, version]
             changed[key] = dict(diagnostics, fingerprint=fingerprint, records=records)
         except (OSError, ValueError, TypeError) as error:
             failed.append(key)
@@ -336,6 +388,11 @@ def collect(config):
 
 if __name__ == '__main__':
     config = globals().get('CONFIG', {})
+    # Closing the local SSH client need not stop a remote stdin script.
+    # Bound this invocation only. Unfinished scans never produce a snapshot.
+    if os.name == 'posix' and config.get('timeoutSeconds'):
+        import signal
+        signal.alarm(config['timeoutSeconds'])
     result = json.dumps(collect(config), ensure_ascii=False, separators=(',', ':'))
     if config.get('compress'):
         sys.stdout.buffer.write(gzip.compress(result.encode('utf-8'), compresslevel=9))
