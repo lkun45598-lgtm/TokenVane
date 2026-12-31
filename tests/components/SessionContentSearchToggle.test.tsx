@@ -1,3 +1,4 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -36,9 +37,7 @@ const openToggle = async () => {
 };
 
 const setup = async () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const client = createTestQueryClient("both");
   const page = () => (
     <QueryClientProvider client={client}>
       <SessionManagerPage appId="codex" />

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { useState, type ReactElement } from "react";
+import { useState, type ComponentProps, type ReactElement } from "react";
 import { http, HttpResponse } from "msw";
 import type { Provider } from "@/types";
 import {
@@ -164,14 +164,32 @@ beforeEach(() => {
   });
 });
 
-describe("ProviderList Component", () => {
-  const baseProps = {
-    currentProviderId: "",
+function providerActions() {
+  return {
     onSwitch: vi.fn(),
     onEdit: vi.fn(),
     onDelete: vi.fn(),
     onDuplicate: vi.fn(),
     onOpenWebsite: vi.fn(),
+  };
+}
+
+function renderEmptyList(appId: ComponentProps<typeof ProviderList>["appId"]) {
+  return renderWithQueryClient(
+    <ProviderList
+      providers={{}}
+      currentProviderId=""
+      appId={appId}
+      {...providerActions()}
+      onCreate={vi.fn()}
+    />,
+  );
+}
+
+describe("ProviderList Component", () => {
+  const baseProps = {
+    currentProviderId: "",
+    ...providerActions(),
   };
 
   it.each([false, true])(
@@ -1045,11 +1063,7 @@ describe("ProviderList Component", () => {
         providers={{ alpha: providerAlpha, beta: providerBeta }}
         currentProviderId=""
         appId="claude"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
+        {...providerActions()}
       />,
     );
 
@@ -1135,19 +1149,7 @@ describe("ProviderList Component", () => {
       ),
     );
 
-    renderWithQueryClient(
-      <ProviderList
-        providers={{}}
-        currentProviderId=""
-        appId="pi"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
-        onCreate={vi.fn()}
-      />,
-    );
+    renderEmptyList("pi");
 
     expect(await screen.findByText("pi.empty.title")).toBeInTheDocument();
     expect(providerCardRenderSpy).not.toHaveBeenCalled();
@@ -1186,11 +1188,7 @@ describe("ProviderList Component", () => {
         }}
         currentProviderId="current-pi"
         appId="pi"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
+        {...providerActions()}
       />,
     );
 
@@ -1239,11 +1237,7 @@ describe("ProviderList Component", () => {
         providers={{ [provider.id]: provider }}
         currentProviderId=""
         appId="pi"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
+        {...providerActions()}
       />,
     );
 
@@ -1327,11 +1321,7 @@ describe("ProviderList Component", () => {
         providers={{ [provider.id]: provider }}
         currentProviderId=""
         appId="pi"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
+        {...providerActions()}
       />,
     );
 
@@ -1377,11 +1367,7 @@ describe("ProviderList Component", () => {
           providers={{ [dictProvider.id]: dictProvider }}
           currentProviderId=""
           appId="hermes"
-          onSwitch={vi.fn()}
-          onEdit={vi.fn()}
-          onDelete={vi.fn()}
-          onDuplicate={vi.fn()}
-          onOpenWebsite={vi.fn()}
+          {...providerActions()}
         />,
       );
     }
@@ -1464,11 +1450,7 @@ describe("ProviderList Component", () => {
         providers={{}}
         currentProviderId=""
         appId="hermes"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
+        {...providerActions()}
       />,
     );
 
@@ -1487,19 +1469,7 @@ describe("ProviderList Component", () => {
       ),
     );
 
-    renderWithQueryClient(
-      <ProviderList
-        providers={{}}
-        currentProviderId=""
-        appId="pi"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
-        onCreate={vi.fn()}
-      />,
-    );
+    renderEmptyList("pi");
 
     await screen.findByText("pi.empty.title");
     expect(
@@ -1511,19 +1481,7 @@ describe("ProviderList Component", () => {
   });
 
   it("does not tell MiniMax Code users to click a missing import button", async () => {
-    renderWithQueryClient(
-      <ProviderList
-        providers={{}}
-        currentProviderId=""
-        appId="mcode"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
-        onCreate={vi.fn()}
-      />,
-    );
+    renderEmptyList("mcode");
 
     await screen.findByText("mcode.empty.title");
     expect(screen.getByText("mcode.empty.description")).toBeInTheDocument();
@@ -1542,19 +1500,7 @@ describe("ProviderList Component", () => {
     dshAccountStatusMock.mockReturnValue({
       data: { signedIn: true, expired: false, profile: { name: "Jason" } },
     });
-    renderWithQueryClient(
-      <ProviderList
-        providers={{}}
-        currentProviderId=""
-        appId="dsh"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
-        onCreate={vi.fn()}
-      />,
-    );
+    renderEmptyList("dsh");
 
     expect(await screen.findByTestId("dsh-account-card")).toHaveTextContent(
       "Jason",
@@ -1572,19 +1518,7 @@ describe("ProviderList Component", () => {
     dshAccountStatusMock.mockReturnValue({
       data: { signedIn: false, expired: false, profile: null },
     });
-    renderWithQueryClient(
-      <ProviderList
-        providers={{}}
-        currentProviderId=""
-        appId="dsh"
-        onSwitch={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onOpenWebsite={vi.fn()}
-        onCreate={vi.fn()}
-      />,
-    );
+    renderEmptyList("dsh");
 
     expect(
       await screen.findByRole("button", { name: "provider.addProvider" }),

@@ -1,4 +1,5 @@
 {
+  "tokenvane": {"analytics": "跨裝置統計"},
   "app": {
     "title": "CC Switch",
     "description": "Claude Code / Codex / Gemini CLI 全方位輔助工具"
@@ -4761,6 +4762,7 @@
     },
     "updatedAt": "{{time}}更新",
     "clickToRefresh": "點擊重新查詢",
+    "manualOverview": "尚無額度資訊，請重新整理或檢查帳號狀態。",
     "manualIdle": "點重新整理查詢額度",
     "resetCredits": {
       "label": "重設",

@@ -1,5 +1,22 @@
 import { fireEvent, screen } from "@testing-library/react";
+import { createElement, type ComponentProps } from "react";
+import { vi } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { PiProviderForm } from "@/components/providers/forms/PiProviderForm";
+import { renderWithQueryClient } from "../utils/testQueryClient";
+
+type FormOptions = Partial<Omit<ComponentProps<typeof PiProviderForm>, "submitLabel" | "onCancel">>;
+
+export function renderPiForm(
+  submitLabel: string,
+  { appId = "pi", onSubmit = vi.fn(), ...options }: FormOptions = {},
+) {
+  return renderWithQueryClient(
+    createElement(PiProviderForm, {
+      appId, submitLabel, onSubmit, onCancel: () => {}, ...options,
+    }),
+  );
+}
 
 // omp 的编辑框按 models.yml 显示 `providers.<标识>` 这一个节点
 export function ompNode(editor: HTMLTextAreaElement) {

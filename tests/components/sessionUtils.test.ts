@@ -18,6 +18,15 @@ import type { SessionMeta } from "@/types";
 const stubUserAgent = (userAgent: string) =>
   vi.stubGlobal("navigator", { userAgent });
 
+function projectSession(
+  providerId: SessionMeta["providerId"],
+  sessionId: string,
+  projectDir: string,
+  lastActiveAt: number,
+): SessionMeta {
+  return { providerId, sessionId, projectDir, lastActiveAt };
+}
+
 describe("session utils", () => {
   it("lets Antigravity CLI sessions be deleted but keeps IDE, ACP, and index-only ones native", () => {
     const agy = (sourcePath?: string): SessionMeta => ({
@@ -67,30 +76,10 @@ describe("session utils", () => {
 
   it("groups sessions by project directory, newest group first and unknown last", () => {
     const sessions: SessionMeta[] = [
-      {
-        providerId: "codex",
-        sessionId: "unknown",
-        projectDir: "  ",
-        lastActiveAt: 50,
-      },
-      {
-        providerId: "codex",
-        sessionId: "app-new",
-        projectDir: "/workspace/app",
-        lastActiveAt: 30,
-      },
-      {
-        providerId: "claude",
-        sessionId: "docs",
-        projectDir: "/workspace/docs",
-        lastActiveAt: 40,
-      },
-      {
-        providerId: "claude",
-        sessionId: "app-old",
-        projectDir: "/workspace/app",
-        lastActiveAt: 10,
-      },
+      projectSession("codex", "unknown", "  ", 50),
+      projectSession("codex", "app-new", "/workspace/app", 30),
+      projectSession("claude", "docs", "/workspace/docs", 40),
+      projectSession("claude", "app-old", "/workspace/app", 10),
     ];
 
     const groups = groupSessionsByProject(sessions, "未知目录", "Codex 聊天");
@@ -109,42 +98,12 @@ describe("session utils", () => {
 
   it("merges Windows project dirs that differ only in case or separators", () => {
     const sessions: SessionMeta[] = [
-      {
-        providerId: "claude",
-        sessionId: "upper",
-        projectDir: "D:\\projects\\demo",
-        lastActiveAt: 30,
-      },
-      {
-        providerId: "claude",
-        sessionId: "lower",
-        projectDir: "d:\\Projects\\demo\\",
-        lastActiveAt: 20,
-      },
-      {
-        providerId: "codex",
-        sessionId: "slash",
-        projectDir: "d:/projects/demo",
-        lastActiveAt: 10,
-      },
-      {
-        providerId: "claude",
-        sessionId: "posix-a",
-        projectDir: "/work/App",
-        lastActiveAt: 5,
-      },
-      {
-        providerId: "claude",
-        sessionId: "posix-b",
-        projectDir: "/work/app/",
-        lastActiveAt: 4,
-      },
-      {
-        providerId: "claude",
-        sessionId: "posix-c",
-        projectDir: "/work/app",
-        lastActiveAt: 3,
-      },
+      projectSession("claude", "upper", "D:\\projects\\demo", 30),
+      projectSession("claude", "lower", "d:\\Projects\\demo\\", 20),
+      projectSession("codex", "slash", "d:/projects/demo", 10),
+      projectSession("claude", "posix-a", "/work/App", 5),
+      projectSession("claude", "posix-b", "/work/app/", 4),
+      projectSession("claude", "posix-c", "/work/app", 3),
     ];
 
     const groups = groupSessionsByProject(sessions, "未知目录", "Codex 聊天");
@@ -163,36 +122,11 @@ describe("session utils", () => {
 
   it("folds Codex desktop project-less chats into one group", () => {
     const sessions: SessionMeta[] = [
-      {
-        providerId: "codex",
-        sessionId: "win-a",
-        projectDir: "C:\\Users\\me\\Documents\\Codex\\2026-11-10\\x20",
-        lastActiveAt: 40,
-      },
-      {
-        providerId: "codex",
-        sessionId: "project",
-        projectDir: "C:\\work\\app",
-        lastActiveAt: 30,
-      },
-      {
-        providerId: "codex",
-        sessionId: "win-b",
-        projectDir: "c:/users/me/documents/Codex/2026-10-30/wo-d/",
-        lastActiveAt: 20,
-      },
-      {
-        providerId: "codex",
-        sessionId: "mac",
-        projectDir: "/Users/me/Documents/Codex/2026-09-20/s",
-        lastActiveAt: 10,
-      },
-      {
-        providerId: "codex",
-        sessionId: "nested",
-        projectDir: "/Users/me/Documents/Codex/2026-09-20/s/work",
-        lastActiveAt: 5,
-      },
+      projectSession("codex", "win-a", "C:\\Users\\me\\Documents\\Codex\\2026-11-10\\x20", 40),
+      projectSession("codex", "project", "C:\\work\\app", 30),
+      projectSession("codex", "win-b", "c:/users/me/documents/Codex/2026-10-30/wo-d/", 20),
+      projectSession("codex", "mac", "/Users/me/Documents/Codex/2026-09-20/s", 10),
+      projectSession("codex", "nested", "/Users/me/Documents/Codex/2026-09-20/s/work", 5),
     ];
 
     const groups = groupSessionsByProject(sessions, "未知目录", "Codex 聊天");

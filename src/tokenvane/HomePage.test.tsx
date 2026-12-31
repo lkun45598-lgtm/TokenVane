@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import HomePage from "./HomePage";
+import { createUsageIndex } from "./lib/usage-workspace";
 import type { UsageRecord } from "./lib/unified-usage";
 
 const fixture = vi.hoisted(() => ({
@@ -23,7 +24,9 @@ vi.mock("@/components/settings/auth/AccountQuota", () => ({
   AgyAccountQuota: () => null,
 }));
 vi.mock("./components/workspace-charts", () => ({
-  WorkspaceTrend: () => <div>七天趋势</div>,
+  WorkspaceTrend: ({ onExplore }: { onExplore: () => void }) => (
+    <button onClick={onExplore}>7d</button>
+  ),
 }));
 vi.mock("./components/usage-workspace-context", () => ({
   useUsageWorkspace: () => ({
@@ -31,7 +34,7 @@ vi.mock("./components/usage-workspace-context", () => ({
     loading: false,
     error: "",
     unique: { records: fixture.records },
-    overrides: {},
+    index: createUsageIndex(fixture.records, {}),
     now: Date.parse("2026-12-02T12:00:00Z"),
     refresh: fixture.refresh,
     setScope: fixture.setScope,
@@ -101,6 +104,16 @@ describe("Home", () => {
       model: "all",
     });
     expect(fixture.setAnalysisTab).toHaveBeenCalledWith("activity");
+    expect(navigate).toHaveBeenCalledWith("analytics");
+  });
+  it("opens the seven-day analysis independently of the selected metric period", () => {
+    const navigate = vi.fn();
+    fixture.records = [record("2026-12-02", 200)];
+    render(<HomePage onOpenPage={navigate} />);
+    fireEvent.click(screen.getByRole("button", { name: "本月" }));
+    fireEvent.click(screen.getByRole("button", { name: "7d" }));
+    expect(fixture.setRange).toHaveBeenCalledWith("7d");
+    expect(fixture.setAnalysisTab).toHaveBeenCalledWith("overview");
     expect(navigate).toHaveBeenCalledWith("analytics");
   });
   it("opens all historical models, or the period trend for a single model", () => {

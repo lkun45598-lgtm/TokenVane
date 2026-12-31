@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { useUsageWorkspace } from "./usage-workspace-context";
 import {
   EMPTY_SCOPE,

@@ -2,29 +2,10 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PiProviderForm } from "@/components/providers/forms/PiProviderForm";
-import { renderWithQueryClient as render } from "../utils/testQueryClient";
-import { completeModel } from "./piProviderFormTestHelpers";
+import { renderPiForm, completeModel } from "./piProviderFormTestHelpers";
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    id,
-    value,
-    onChange,
-    readOnly,
-  }: {
-    id?: string;
-    value: string;
-    onChange: (value: string) => void;
-    readOnly?: boolean;
-  }) => (
-    <textarea
-      id={id}
-      value={value}
-      readOnly={readOnly}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).pi,
 }));
 
 vi.mock("@/components/IconPicker", () => ({
@@ -45,14 +26,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
   it("uses structured Pi-native capabilities and limits in collapsed model details", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save model limits"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save model limits", { onSubmit });
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -127,14 +101,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
 
   it("reopens model details and focuses an invalid Pi-native limit", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save invalid limits"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save invalid limits");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -180,14 +147,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save Pi provider"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save Pi provider", { onSubmit });
 
     fireEvent.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -255,14 +215,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
 
   it("keeps a preset thinking map when the user changes the API", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save exact thinking map"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save exact thinking map");
 
     await user.click(screen.getByText("Kimi", { selector: "span" }));
     const configEditor = screen.getByLabelText(
@@ -313,22 +266,16 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
     const user = userEvent.setup();
     // Start with a model so this test exercises thinking-map interactions without
     // repeating the separately covered preset selection and model creation flow.
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="custom-provider"
-        submitLabel="Save custom thinking map"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-        initialData={{
-          name: "Custom reasoning provider",
-          settingsConfig: {
-            api: "openai-completions",
-            models: [completeModel("custom-reasoning-model")],
-          },
-        }}
-      />,
-    );
+    renderPiForm("Save custom thinking map", {
+      providerId: "custom-provider",
+      initialData: {
+        name: "Custom reasoning provider",
+        settingsConfig: {
+          api: "openai-completions",
+          models: [completeModel("custom-reasoning-model")],
+        },
+      },
+    });
 
     await user.click(
       screen.getByRole("button", { name: "展开或收起模型详情" }),
@@ -389,14 +336,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
 
   it("lets the user edit a preset thinking map without automatic recovery", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save thinking map"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save thinking map");
 
     await user.click(screen.getByText("DeepSeek", { selector: "span" }));
     await user.click(
@@ -473,16 +413,11 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
         ],
       };
 
-      render(
-        <PiProviderForm
-          appId="pi"
-          providerId="custom-provider"
-          submitLabel="Save JSON thinking map"
-          onSubmit={onSubmit}
-          onCancel={() => {}}
-          initialData={{ name: input.name, settingsConfig: input }}
-        />,
-      );
+      renderPiForm("Save JSON thinking map", {
+        providerId: "custom-provider",
+        onSubmit,
+        initialData: { name: input.name, settingsConfig: input },
+      });
 
       const configEditor = screen.getByLabelText(
         "provider.configJson",
@@ -508,34 +443,29 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
 
   it("rejects non-native thinking map keys before saving", async () => {
     const onSubmit = vi.fn();
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="custom-provider"
-        submitLabel="Save invalid thinking map"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{
+    renderPiForm("Save invalid thinking map", {
+      providerId: "custom-provider",
+      onSubmit,
+      initialData: {
+        name: "Invalid thinking map",
+        settingsConfig: {
           name: "Invalid thinking map",
-          settingsConfig: {
-            name: "Invalid thinking map",
-            api: "openai-completions",
-            baseUrl: "https://api.example.com/v1",
-            models: [
-              {
-                id: "model",
-                name: "Model",
-                reasoning: true,
-                input: ["text"],
-                contextWindow: 128_000,
-                maxTokens: 16_384,
-                thinkingLevelMap: { turbo: "turbo" },
-              },
-            ],
-          },
-        }}
-      />,
-    );
+          api: "openai-completions",
+          baseUrl: "https://api.example.com/v1",
+          models: [
+            {
+              id: "model",
+              name: "Model",
+              reasoning: true,
+              input: ["text"],
+              contextWindow: 128_000,
+              maxTokens: 16_384,
+              thinkingLevelMap: { turbo: "turbo" },
+            },
+          ],
+        },
+      },
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Save invalid thinking map" }),
@@ -548,14 +478,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
 
   it("keeps manual fields stable after an unrelated JSON edit", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save automatic fields"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save automatic fields");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -595,14 +518,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
 
   it("does not infer capabilities when JSON changes only the model ID", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save JSON model ID"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save JSON model ID");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -638,14 +554,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
 
   it("keeps a capability explicitly changed with a JSON model ID change", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save JSON model override"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save JSON model override");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -681,14 +590,7 @@ describe("PiProviderForm thinking maps and model capabilities", () => {
   it("keeps an id-only JSON draft but requires complete new models", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save JSON model"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save JSON model", { onSubmit });
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),

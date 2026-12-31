@@ -25,22 +25,8 @@ vi.mock("@/lib/api/model-fetch", async (importOriginal) => ({
   fetchModelsForConfig: vi.fn(),
 }));
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    id,
-    value,
-    onChange,
-  }: {
-    id: string;
-    value: string;
-    onChange: (value: string) => void;
-  }) => (
-    <textarea
-      id={id}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).identified,
 }));
 
 // 模型参数收在模型行的展开区里，和 Kimi、Pi、OpenCode 一样。

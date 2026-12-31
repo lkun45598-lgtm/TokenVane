@@ -75,20 +75,8 @@ vi.mock("@/components/providers/forms/CodexOAuthSection", () => ({
   ),
 }));
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    value,
-    onChange,
-  }: {
-    value: string;
-    onChange: (value: string) => void;
-  }) => (
-    <textarea
-      data-testid="json-editor"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).tagged,
 }));
 
 vi.mock("@/components/providers/forms/hooks", async (importOriginal) => {

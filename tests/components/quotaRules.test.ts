@@ -240,6 +240,15 @@ describe("saved limit resets", () => {
       left: Infinity,
     });
     expect(line?.caption).toMatch(/到期$/);
+    // The same expiration changes its label only when the reference year changes.
+    const dates = [at(new Date(2027, 0, 2, 12).getTime()), null];
+    for (const [year, date] of [[2026, "Jan 2, 2027"], [2027, "Jan 2"]] as const) {
+      const reset = resetCreditsLine(t, { expiresAt: dates }, {
+        now: new Date(year, 0, 1, 12).getTime(), locale: "en-US",
+      });
+      expect(reset?.caption).toContain(date);
+      expect(reset?.breakdown?.items[0].label).toBe(date);
+    }
     expect(
       resetCreditsLine(t, { expiresAt: [null] }, { now, locale: "en" }),
     ).toMatchObject({ caption: "不会过期", tone: "normal" });

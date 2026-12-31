@@ -17,11 +17,12 @@ pub fn parse_deeplink_url(url_str: &str) -> Result<DeepLinkImportRequest, AppErr
     let url = Url::parse(url_str)
         .map_err(|e| AppError::InvalidInput(format!("Invalid deep link URL: {e}")))?;
 
-    // Validate scheme
+    // Older exported links still go through the same import validation.
+    // Windows protocol registration remains exclusive to tokenvane://.
     let scheme = url.scheme();
-    if scheme != "tokenvane" {
+    if !matches!(scheme, "tokenvane" | "ccswitch") {
         return Err(AppError::InvalidInput(format!(
-            "Invalid scheme: expected 'tokenvane', got '{scheme}'"
+            "Invalid scheme: expected 'tokenvane' or 'ccswitch', got '{scheme}'"
         )));
     }
 

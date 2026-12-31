@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RefreshCw, Server, Settings2 } from "lucide-react";
 import { Card } from "@/tokenvane/components/ui/card";
-import { Button } from "@/tokenvane/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   fetchRemoteUsage,
   saveRemoteSources,
@@ -40,7 +40,7 @@ export function ServersPage({ onSynced }: { onSynced: () => void }) {
       try {
         const fresh = await syncRemoteUsage(id);
         setStatuses((previous) => previous.map((item) => (item.source.id === id ? fresh : item)));
-        onSynced();
+        // The shared workspace listens for the native completion event.
       } catch (error) {
         setErrors((previous) => ({ ...previous, [id]: String(error) }));
       } finally {
@@ -48,38 +48,32 @@ export function ServersPage({ onSynced }: { onSynced: () => void }) {
         setBusy(new Set(busyRef.current));
       }
     },
-    [onSynced],
+    [],
   );
 
   useEffect(() => {
     let active = true;
-    void fetchRemoteUsage()
-      .then((data) => {
-        if (!active) return;
-        setStatuses(data);
-      })
-      .catch((error) => {
-        if (active) setLoadError(String(error));
-      })
-      .finally(() => {
-        if (active) setConnectionsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  useEffect(() => {
-    let active = true;
+    let version = 0;
+    async function load() {
+      const request = ++version;
+      try {
+        const statuses = await fetchRemoteUsage();
+        if (!active || request !== version) return;
+        setStatuses(statuses);
+        setLoadError("");
+      } catch (error) {
+        if (active && request === version) setLoadError(String(error));
+      } finally {
+        if (active && request === version) setConnectionsLoading(false);
+      }
+    }
+    void load();
     const stop = listen<{ running: boolean }>("remote-usage-sync-updated", (event) => {
-      if (active && !event.payload.running)
-        void fetchRemoteUsage()
-          .then((data) => {
-            if (active) setStatuses(data);
-          })
-          .catch((e) => {
-            if (active) setLoadError(String(e));
-          });
-    }).catch(() => () => {});
+      if (active && !event.payload.running) void load();
+    }).catch((error) => {
+      if (active) setLoadError(String(error));
+      return () => {};
+    });
     return () => {
       active = false;
       void stop.then((unlisten) => unlisten());
@@ -118,7 +112,7 @@ export function ServersPage({ onSynced }: { onSynced: () => void }) {
         </div>
         <div className="flex items-center gap-2">
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             disabled={
               connectionsLoading ||
@@ -165,7 +159,7 @@ export function ServersPage({ onSynced }: { onSynced: () => void }) {
             </span>
           </div>
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             disabled={saving || editing.length >= 16}
             onClick={() =>
@@ -276,7 +270,7 @@ export function ServersPage({ onSynced }: { onSynced: () => void }) {
             </fieldset>
           ))}
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" disabled={saving} onClick={() => setEditing(null)}>
+            <Button variant="outline" size="sm" disabled={saving} onClick={() => setEditing(null)}>
               {text("取消", "Cancel")}
             </Button>
             <Button size="sm" disabled={saving || busy.size > 0} onClick={() => void save()}>

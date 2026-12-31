@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
-import { priceUsage, type UsageRecord } from "./unified-usage";
+import { validDate } from "./workspace-time";
+import { summarizeEstimate, type EstimateGroup, type UsageRecord } from "./unified-usage";
 import type { RateOverrides, ReferencePrices } from "./estimate-pricing";
 
 dayjs.extend(utc);
@@ -13,10 +14,6 @@ export type ActivityDay = {
   future: boolean;
 };
 const calendar = (date: string) => dayjs.utc(date);
-const validDate = (date: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-  calendar(date).isValid() &&
-  calendar(date).format("YYYY-MM-DD") === date;
 
 /** Input is already deduplicated and filtered by the workspace scope, before date filtering. */
 export function dailyActivity(
@@ -26,26 +23,15 @@ export function dailyActivity(
   today: string,
   prices?: ReferencePrices,
 ) {
+  return activityFromDays(summarizeEstimate(rows, overrides, prices).daily, year, today);
+}
+
+export function activityFromDays(daily: EstimateGroup[], year: number, today: string) {
   const buckets = new Map<string, ActivityDay>();
-  const dateValidity = new Map<string, boolean>();
-  for (const row of rows) {
-    if (!dateValidity.has(row.date))
-      dateValidity.set(row.date, validDate(row.date));
-    if (!dateValidity.get(row.date) || row.date > today) continue;
-    const day = buckets.get(row.date) ?? {
-      date: row.date,
-      tokens: 0,
-      cost: 0,
-      unpricedTokens: 0,
-      records: 0,
-      future: false,
-    };
-    const priced = priceUsage(row, overrides, prices);
-    day.tokens += priced.totalTokens;
-    day.cost += priced.cost;
-    day.unpricedTokens += priced.unpricedTokens;
-    day.records++;
-    buckets.set(day.date, day);
+  for (const { date, totalTokens, cost, unpricedTokens, calls } of daily) {
+    if (date <= today && validDate(date)) {
+      buckets.set(date, { date, tokens: totalTokens, cost, unpricedTokens, records: calls, future: false });
+    }
   }
   const start = calendar(`${year}-01-01`),
     end = start.endOf("year");

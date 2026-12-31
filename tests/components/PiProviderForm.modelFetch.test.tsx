@@ -2,13 +2,15 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PiProviderForm } from "@/components/providers/forms/PiProviderForm";
 import { http, HttpResponse } from "msw";
 import { server } from "../msw/server";
-import { renderWithQueryClient as render } from "../utils/testQueryClient";
 import { piThinkingProfiles } from "@/config/piThinkingProfiles";
 import { waitForOverlayTransition } from "../utils/overlayTransition";
-import { ompNode, openAdvancedOptions } from "./piProviderFormTestHelpers";
+import {
+  renderPiForm,
+  ompNode,
+  openAdvancedOptions,
+} from "./piProviderFormTestHelpers";
 
 const TAURI_ENDPOINT = "http://tauri.local";
 
@@ -26,25 +28,8 @@ async function fetchModelsAndClosePicker(user: User) {
   );
 }
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    id,
-    value,
-    onChange,
-    readOnly,
-  }: {
-    id?: string;
-    value: string;
-    onChange: (value: string) => void;
-    readOnly?: boolean;
-  }) => (
-    <textarea
-      id={id}
-      value={value}
-      readOnly={readOnly}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).pi,
 }));
 
 vi.mock("@/components/IconPicker", () => ({
@@ -78,14 +63,7 @@ describe("PiProviderForm model fetching", () => {
       ),
     );
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save fetched provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save fetched provider");
 
     fireEvent.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -165,14 +143,7 @@ describe("PiProviderForm model fetching", () => {
       ),
     );
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save race-safe provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save race-safe provider");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -231,14 +202,7 @@ describe("PiProviderForm model fetching", () => {
       ),
     );
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save owner-safe provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save owner-safe provider");
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
     );
@@ -282,14 +246,7 @@ describe("PiProviderForm model fetching", () => {
       ),
     );
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save endpoint-safe provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save endpoint-safe provider");
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
     );
@@ -333,25 +290,19 @@ describe("PiProviderForm model fetching", () => {
       ),
     );
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="legacy-provider"
-        submitLabel="Save legacy provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-        initialData={{
+    renderPiForm("Save legacy provider", {
+      providerId: "legacy-provider",
+      initialData: {
+        name: "Legacy provider",
+        settingsConfig: {
           name: "Legacy provider",
-          settingsConfig: {
-            name: "Legacy provider",
-            baseUrl: "https://provider-a.example/v1",
-            apiKey: "literal-key",
-            api: "openai-completions",
-            models: [{ id: "shared" }],
-          },
-        }}
-      />,
-    );
+          baseUrl: "https://provider-a.example/v1",
+          apiKey: "literal-key",
+          api: "openai-completions",
+          models: [{ id: "shared" }],
+        },
+      },
+    });
     await fetchModelsAndClosePicker(user);
     const modelIdInput = screen.getByLabelText("pi.form.modelId");
     await user.click(
@@ -383,14 +334,7 @@ describe("PiProviderForm model fetching", () => {
       ),
     );
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save manual provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save manual provider");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -465,14 +409,7 @@ describe("PiProviderForm model fetching", () => {
       ),
     );
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save manual provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save manual provider");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -543,14 +480,7 @@ describe("PiProviderForm model fetching", () => {
       ),
     );
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save manual provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save manual provider");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -617,14 +547,7 @@ describe("PiProviderForm model fetching", () => {
       user: User,
       appId: "pi" | "omp",
     ): Promise<HTMLTextAreaElement> {
-      render(
-        <PiProviderForm
-          appId={appId}
-          submitLabel="Save picked provider"
-          onSubmit={vi.fn()}
-          onCancel={() => {}}
-        />,
-      );
+      renderPiForm("Save picked provider", { appId });
       await user.click(
         screen.getByRole("button", { name: "providerPreset.custom" }),
       );

@@ -7,20 +7,8 @@ import { createTestQueryClient } from "../utils/testQueryClient";
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    value,
-    onChange,
-  }: {
-    value: string;
-    onChange: (value: string) => void;
-  }) => (
-    <textarea
-      data-testid="json-editor"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).tagged,
 }));
 vi.mock("@/components/providers/forms/hooks", async (importOriginal) => {
   const actual =

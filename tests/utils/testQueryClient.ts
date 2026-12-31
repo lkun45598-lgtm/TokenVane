@@ -2,13 +2,11 @@ import { createElement, type ReactElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, type RenderOptions } from "@testing-library/react";
 
-export const createTestQueryClient = () =>
+export const createTestQueryClient = (disableRetry: "queries" | "mutations" | "both" = "queries") =>
   new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-      },
-    },
+    defaultOptions: disableRetry === "both"
+      ? { queries: { retry: false }, mutations: { retry: false } }
+      : { [disableRetry]: { retry: false } },
   });
 
 /** `render`，外面包一层 QueryClientProvider（`rerender` 也保留）。 */

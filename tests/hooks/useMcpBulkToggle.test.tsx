@@ -1,3 +1,4 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import type { PropsWithChildren } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -53,9 +54,7 @@ describe("MCP management mutation hooks", () => {
     toggleAppMock.mockImplementation(async (serverId: string) => {
       if (serverId === "alpha") await firstPending;
     });
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -93,9 +92,7 @@ describe("MCP management mutation hooks", () => {
 
   it("refreshes the list when a single live-config write fails", async () => {
     toggleAppMock.mockRejectedValueOnce(new Error("write failed"));
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
     const { result } = renderHook(() => useToggleMcpApp(), {
       wrapper: createWrapper(queryClient),
@@ -120,9 +117,7 @@ describe("MCP management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     toggleAppMock.mockResolvedValueOnce(undefined);
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -155,9 +150,7 @@ describe("MCP management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     upsertServerMock.mockRejectedValueOnce(new Error("live sync failed"));
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -186,9 +179,7 @@ describe("MCP management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     deleteServerMock.mockRejectedValueOnce(new Error("live cleanup failed"));
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -217,9 +208,7 @@ describe("MCP management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     importFromAppsMock.mockResolvedValueOnce(2);
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);

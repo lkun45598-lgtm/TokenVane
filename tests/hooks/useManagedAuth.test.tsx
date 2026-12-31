@@ -1,10 +1,7 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import {
-  focusManager,
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useManagedAuth } from "@/components/providers/forms/hooks/useManagedAuth";
 import { CODEX_OAUTH_DUPLICATE_ACCOUNT_ERROR } from "@/lib/api/auth";
@@ -48,18 +45,35 @@ vi.mock("sonner", () => ({
 }));
 
 function createWrapper(
-  queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  }),
+  queryClient = createTestQueryClient("both"),
 ) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
   };
+}
+
+function mockDeviceLogin(interval = 5) {
+  apiMocks.authStartLogin.mockResolvedValue({
+    provider: "codex_oauth",
+    device_code: "device-1",
+    user_code: "ABCD-EFGH",
+    verification_uri: "https://example.com/device",
+    expires_in: 600,
+    interval,
+  });
+}
+
+function mockAgyLogin(device_code: string) {
+  apiMocks.authStartLogin.mockResolvedValue({
+    provider: "agy_oauth",
+    device_code,
+    user_code: "",
+    verification_uri: "",
+    expires_in: 600,
+    interval: 2,
+  });
 }
 
 describe("useManagedAuth", () => {
@@ -361,14 +375,7 @@ describe("useManagedAuth", () => {
     [1, 8000],
     [10, 13000],
   ])("keeps device-code backoff for interval %s", async (interval, delay) => {
-    apiMocks.authStartLogin.mockResolvedValue({
-      provider: "codex_oauth",
-      device_code: "device-1",
-      user_code: "ABCD-EFGH",
-      verification_uri: "https://example.com/device",
-      expires_in: 600,
-      interval,
-    });
+    mockDeviceLogin(interval);
     const { result, unmount } = renderHook(
       () => useManagedAuth("codex_oauth"),
       {
@@ -430,14 +437,7 @@ describe("useManagedAuth", () => {
   });
 
   it("localizes a duplicate Codex account error", async () => {
-    apiMocks.authStartLogin.mockResolvedValue({
-      provider: "codex_oauth",
-      device_code: "device-1",
-      user_code: "ABCD-EFGH",
-      verification_uri: "https://example.com/device",
-      expires_in: 600,
-      interval: 5,
-    });
+    mockDeviceLogin();
     apiMocks.authPollForAccount.mockRejectedValue(
       new Error(CODEX_OAUTH_DUPLICATE_ACCOUNT_ERROR),
     );
@@ -454,14 +454,7 @@ describe("useManagedAuth", () => {
   });
 
   it("cancels the active Codex device flow in the backend", async () => {
-    apiMocks.authStartLogin.mockResolvedValue({
-      provider: "codex_oauth",
-      device_code: "device-1",
-      user_code: "ABCD-EFGH",
-      verification_uri: "https://example.com/device",
-      expires_in: 600,
-      interval: 5,
-    });
+    mockDeviceLogin();
     apiMocks.authPollForAccount.mockImplementation(() => new Promise(() => {}));
     const { result } = renderHook(() => useManagedAuth("codex_oauth"), {
       wrapper: createWrapper(),
@@ -481,14 +474,7 @@ describe("useManagedAuth", () => {
   });
 
   it("stops polling and cancels the backend flow when an account is removed mid-login", async () => {
-    apiMocks.authStartLogin.mockResolvedValue({
-      provider: "agy_oauth",
-      device_code: "flow-remove",
-      user_code: "",
-      verification_uri: "",
-      expires_in: 600,
-      interval: 2,
-    });
+    mockAgyLogin("flow-remove");
     apiMocks.authPollForAccount.mockImplementation(() => new Promise(() => {}));
     apiMocks.authRemoveAccount.mockResolvedValue(undefined);
     apiMocks.authCancelLogin.mockResolvedValue(true);
@@ -512,14 +498,7 @@ describe("useManagedAuth", () => {
   it("refreshes status when login committed before cancellation", async () => {
     let resolvePoll!: (account: object) => void;
     let resolveCancel!: (cancelled: boolean) => void;
-    apiMocks.authStartLogin.mockResolvedValue({
-      provider: "codex_oauth",
-      device_code: "device-1",
-      user_code: "ABCD-EFGH",
-      verification_uri: "https://example.com/device",
-      expires_in: 600,
-      interval: 5,
-    });
+    mockDeviceLogin();
     apiMocks.authPollForAccount.mockImplementation(
       () => new Promise((resolve) => (resolvePoll = resolve)),
     );
@@ -565,14 +544,7 @@ describe("useManagedAuth", () => {
 
   it("waits for active-flow cancellation before starting another login", async () => {
     let resolveCancel!: (cancelled: boolean) => void;
-    apiMocks.authStartLogin.mockResolvedValue({
-      provider: "codex_oauth",
-      device_code: "device-1",
-      user_code: "ABCD-EFGH",
-      verification_uri: "https://example.com/device",
-      expires_in: 600,
-      interval: 5,
-    });
+    mockDeviceLogin();
     apiMocks.authPollForAccount.mockImplementation(() => new Promise(() => {}));
     apiMocks.authCancelLogin.mockImplementation(
       () => new Promise((resolve) => (resolveCancel = resolve)),
@@ -602,12 +574,7 @@ describe("useManagedAuth", () => {
   ] as const)(
     "refreshes providers and accounts after %s (partial failure=%s)",
     async (operation, fails) => {
-      const queryClient = new QueryClient({
-        defaultOptions: {
-          queries: { retry: false },
-          mutations: { retry: false },
-        },
-      });
+      const queryClient = createTestQueryClient("both");
       queryClient.setQueryData(["providers", "codex"], {
         current: "old-binding",
       });
@@ -679,12 +646,7 @@ describe("useManagedAuth", () => {
   ] as const)(
     "invalidates the Grok CLI quota after xAI %s (failed=%s)",
     async (operation, fails) => {
-      const queryClient = new QueryClient({
-        defaultOptions: {
-          queries: { retry: false },
-          mutations: { retry: false },
-        },
-      });
+      const queryClient = createTestQueryClient("both");
       const quotaKey = ["subscription", "quota", "grokbuild"];
       queryClient.setQueryData(quotaKey, { success: true, tiers: [] });
       const { result } = renderHook(() => useManagedAuth("xai_oauth"), {
@@ -709,12 +671,7 @@ describe("useManagedAuth", () => {
   );
 
   it("leaves the Grok CLI quota alone for other providers", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
+    const queryClient = createTestQueryClient("both");
     const quotaKey = ["subscription", "quota", "grokbuild"];
     queryClient.setQueryData(quotaKey, { success: true, tiers: [] });
     queryClient.setQueryData(["providers", "codex"], { current: "x" });
@@ -808,12 +765,7 @@ describe("useManagedAuth", () => {
   });
 
   it("refreshes agy_oauth login status and invalidates quota caches on visible window focus even when focusManager stays focused", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
+    const queryClient = createTestQueryClient("both");
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
@@ -889,12 +841,7 @@ describe("useManagedAuth", () => {
   });
 
   it("does not invalidate agy quota caches on window focus when the current account did not change", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
+    const queryClient = createTestQueryClient("both");
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
@@ -934,12 +881,7 @@ describe("useManagedAuth", () => {
   });
 
   it("resets cached not_found and invalidates agy quota caches when agy_oauth login polling completes", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
+    const queryClient = createTestQueryClient("both");
     const quotaA = {
       tool: "agy",
       credentialStatus: "valid",
@@ -1014,26 +956,14 @@ describe("useManagedAuth", () => {
   });
 
   it("tracks lastCompletedLogin (created vs existing) and invalidates agy caches on agy_oauth completion", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
+    const queryClient = createTestQueryClient("both");
     queryClient.setQueryData(["agy_oauth", "quota", "acct-1"], {
       success: true,
     });
     queryClient.setQueryData(["subscription", "quota", "agy"], {
       success: true,
     });
-    apiMocks.authStartLogin.mockResolvedValue({
-      provider: "agy_oauth",
-      device_code: "flow-agy",
-      user_code: "",
-      verification_uri: "",
-      expires_in: 600,
-      interval: 2,
-    });
+    mockAgyLogin("flow-agy");
     apiMocks.authPollForAccount
       .mockResolvedValueOnce({ id: "acct-1", login: "user@example.com" })
       .mockResolvedValueOnce({ id: "acct-2", login: "new@example.com" });
@@ -1071,20 +1001,8 @@ describe("useManagedAuth", () => {
   });
 
   it("invalidates agy_oauth status when cancelling an in-progress login to surface restored account", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
-    apiMocks.authStartLogin.mockResolvedValue({
-      provider: "agy_oauth",
-      device_code: "flow-agy-cancel",
-      user_code: "",
-      verification_uri: "",
-      expires_in: 600,
-      interval: 2,
-    });
+    const queryClient = createTestQueryClient("both");
+    mockAgyLogin("flow-agy-cancel");
     apiMocks.authCancelLogin.mockResolvedValue(true);
 
     const { result } = renderHook(() => useManagedAuth("agy_oauth"), {

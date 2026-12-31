@@ -1,4 +1,5 @@
 import { useManagedAuth } from "./useManagedAuth";
+import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -65,8 +66,18 @@ export function useCodexOauth(
     },
     onError: (error) => setNativeMessage(`导入失败：${String(error)}`),
   });
+  const saving = useMutation({
+    mutationFn: () => invoke<string>("save_current_codex_account"),
+    onSuccess: async () => {
+      setNativeMessage("已保存当前 Codex 登录。");
+      await Promise.all([managed.refetchStatus(), native.refetch()]);
+    },
+    onError: (error) => setNativeMessage(String(error)),
+  });
   return {
     ...managed,
+    saveCurrent: () => saving.mutate(),
+    isSaving: saving.isPending,
     nativeLogin: native.data
       ? native.data
       : native.isError

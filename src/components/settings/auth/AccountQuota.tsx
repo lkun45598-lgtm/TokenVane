@@ -109,7 +109,9 @@ export function AccountQuotaColumn({
   if (!state && idle) {
     state = { kind: "note", text: t("quota.manualIdle") };
   }
-  if(!state&&variant==="overview")state={kind:"note",text:t("authCenter.quota.manualOverview",{defaultValue:"尚无额度信息，可刷新或检查账号状态"})};
+  if (!state && variant === "overview") {
+    state = { kind: "note", text: t("quota.manualOverview") };
+  }
   if (!state) return null;
   if (variant === "overview")
     return (

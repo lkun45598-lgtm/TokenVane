@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { useUsageWorkspace } from "./usage-workspace-context";
 import type { DashboardView } from "./dashboard-header";
 import { ClientLogo } from "./client-logo";
@@ -31,14 +31,15 @@ export function WorkspaceSourceSetup({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false);
-  const discover = useCallback(async () => {
+  const discover = useCallback(async (rescan = false) => {
+    setSaved(false);
     setError("");
     setBusy(true);
     try {
       const result = await invoke<Discovery>("get_workspace_sources");
       setData(result);
       setConfig(result.config);
-      await refresh();
+      if (rescan) await refresh();
     } catch (e) {
       setError(String(e));
     } finally {
@@ -55,10 +56,10 @@ export function WorkspaceSourceSetup({
     setSaved(false);
     try {
       await invoke("save_workspace_sources", { config });
-      await refresh();
+      const updated = await refresh();
       const next = await invoke<Discovery>("get_workspace_sources");
       setData(next);
-      setSaved(true);
+      setSaved(updated);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -82,10 +83,10 @@ export function WorkspaceSourceSetup({
           </p>
         </div>
         <Button
-          variant="secondary"
+          variant="outline"
           size="sm"
           disabled={busy}
-          onClick={() => void discover()}
+          onClick={() => void discover(true)}
         >
           {busy
             ? zh
@@ -138,7 +139,7 @@ export function WorkspaceSourceSetup({
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="secondary"
+          variant="outline"
           size="sm"
           onClick={() => onNavigate?.("accounts")}
         >
@@ -233,7 +234,7 @@ export function WorkspaceSourceSetup({
         </p>
         <div className="mt-3 flex gap-2">
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             onClick={() => onNavigate?.("sessions")}
           >

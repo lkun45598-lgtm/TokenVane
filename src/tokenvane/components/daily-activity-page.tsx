@@ -27,16 +27,15 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { WorkspaceFilters } from "./workspace-filters";
 import { useUsageWorkspace } from "./usage-workspace-context";
 import {
   activityLevel,
   activityThresholds,
-  dailyActivity,
+  activityFromDays,
   type ActivityDay,
 } from "../lib/daily-activity";
-import { scopeRows } from "../lib/usage-workspace";
 import { formatCompactNumber, formatNumber, usd } from "../lib/formatters";
 
 export function DailyActivityPage({
@@ -47,7 +46,7 @@ export function DailyActivityPage({
   const { i18n } = useTranslation(),
     zh = i18n.language.startsWith("zh");
   const text = (cn: string, en: string) => (zh ? cn : en);
-  const { data, unique, overrides, prices, scope, now, refresh, loading, error } =
+  const { data, index, allTime, scope, now, refresh, loading, error } =
     useUsageWorkspace();
   const zone =
     data?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -59,27 +58,16 @@ export function DailyActivityPage({
   useEffect(() => {
     void refresh(false);
   }, [refresh]);
-  const records = useMemo(
-    () => scopeRows(unique.records, scope),
-    [unique, scope],
-  );
-  const activity = useMemo(
-    () => dailyActivity(records, overrides, year, today, prices),
-    [records, overrides, year, today, prices],
-  );
-  const years = useMemo(
-    () =>
-      [
-        ...new Set([
-          currentYear,
-          ...unique.records
-            .filter((row) => row.date <= today)
-            .map((row) => Number(row.date.slice(0, 4)))
-            .filter((value) => value >= 1900 && value <= currentYear),
-        ]),
-      ].sort((a, b) => b - a),
-    [unique, currentYear, today],
-  );
+  const { daily } = index.query(allTime, scope).summary;
+  const activity = useMemo(() => activityFromDays(daily, year, today), [daily, year, today]);
+  const years = useMemo(() => {
+    const values = new Set([currentYear]);
+    for (const date of index.dates) {
+      const year = Number(date.slice(0, 4));
+      if (date <= today && year >= 1900) values.add(year);
+    }
+    return [...values].sort((a, b) => b - a);
+  }, [index, currentYear, today]);
   const thresholds = useMemo(
     () => activityThresholds(activity.days.map((day) => day[metric])),
     [activity, metric],

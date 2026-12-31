@@ -20,6 +20,9 @@ concurrency:
 
 jobs:
   macos:
+    defaults:
+      run:
+        working-directory: .
     name: macOS ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
@@ -93,6 +96,9 @@ jobs:
       - name: Test native reference pricing and online updates
         if: ${{ !inputs.distribution_only }}
         run: pnpm exec wdio run e2e/wdio.conf.ts --spec e2e/pricing.spec.ts
+      - name: Test independent client library
+        if: ${{ !inputs.distribution_only }}
+        run: pnpm exec wdio run e2e/wdio.conf.ts --spec e2e/studio.spec.ts
       - name: Restore test keychain
         if: ${{ always() && !inputs.distribution_only }}
         shell: bash
@@ -117,6 +123,7 @@ jobs:
         with:
           name: TokenVane-8-macOS-${{ matrix.arch }}
           if-no-files-found: error
+          include-hidden-files: true
           path: |
             dist-macos/*.zip
             dist-macos/*.dmg
@@ -128,6 +135,7 @@ jobs:
         with:
           name: TokenVane-8-macOS-${{ matrix.arch }}-evidence
           if-no-files-found: ignore
+          include-hidden-files: true
           path: |
             artifacts/*.png
             artifacts/*.json

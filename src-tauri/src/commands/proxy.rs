@@ -34,6 +34,7 @@ fn require_mode_app(app_type: &str) -> Result<crate::app_config::AppType, String
 pub async fn start_proxy_server(
     state: tauri::State<'_, AppState>,
 ) -> Result<ProxyServerInfo, String> {
+    if crate::studio::proxy::running(){return Err("请先在独立配置库中停止代理".into())}
     state.proxy_service.start().await
 }
 
@@ -79,6 +80,7 @@ pub async fn set_proxy_takeover_for_app(
     stack: Option<bool>,
     route: Option<String>,
 ) -> Result<(), String> {
+    if enabled && crate::studio::proxy::running(){return Err("请先在独立配置库中停止代理".into())}
     let app = require_mode_app(&app_type)?;
     if enabled {
         crate::mode::controller::enter_with_route(

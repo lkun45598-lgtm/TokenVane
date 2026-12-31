@@ -15,14 +15,10 @@ fn write_skill(dir: &std::path::Path, name: &str) {
     .expect("write SKILL.md");
 }
 
-#[cfg(unix)]
 fn symlink_dir(src: &std::path::Path, dest: &std::path::Path) {
-    std::os::unix::fs::symlink(src, dest).expect("create symlink");
-}
-
-#[cfg(windows)]
-fn symlink_dir(src: &std::path::Path, dest: &std::path::Path) {
-    std::os::windows::fs::symlink_dir(src, dest).expect("create symlink");
+    SkillService::create_symlink(src, dest).expect("create directory link");
+    assert!(fs::symlink_metadata(dest).unwrap().is_symlink());
+    assert_eq!(fs::canonicalize(src).unwrap(), fs::canonicalize(dest).unwrap());
 }
 
 #[test]

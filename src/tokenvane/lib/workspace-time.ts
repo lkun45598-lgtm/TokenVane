@@ -8,6 +8,8 @@ export type CalendarPeriod="day"|"week"|"month"|"year";
 export type TimeWindow={kind:CalendarPeriod|"24h"|"all"|"custom";anchor:string;startDate:string;endDate:string;start:number;end:number;timezone:string};
 export const validTimestamp=(row:UsageRecord):row is UsageRecord&{timestamp:number}=>Number.isSafeInteger(row.timestamp)&&row.timestamp!>0;
 const calendar=(date:string)=>dayjs.utc(date);
+export const validDate = (date: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(date) && calendar(date).format("YYYY-MM-DD") === date;
 const midnight=(date:string,zone:string)=>dayjs.tz(`${date}T00:00:00`,zone).valueOf();
 export function workspaceTimeWindow(range:string,zone="Asia/Shanghai",now=Date.now()):TimeWindow{
   const today=dayjs(now).tz(zone).format("YYYY-MM-DD");
@@ -35,14 +37,18 @@ export function selectWorkspaceRows(rows:UsageRecord[],window:TimeWindow){
   });
 }
 export const shiftWorkspacePeriod=(window:TimeWindow,delta:number)=>`${window.kind}:${calendar(window.anchor).add(delta,window.kind as CalendarPeriod).format("YYYY-MM-DD")}`;
-export function hourlyWorkspacePoints(window:TimeWindow){
-  const points:{date:string;label:string;start:number;tokens:number;cost:number}[]=[];
-  if(window.kind==="24h"){
-    for(let i=0;i<24;i++){const start=window.start+i*3_600_000;points.push({date:String(start),label:dayjs(start).tz(window.timezone).format("MM-DD HH:mm"),start,tokens:0,cost:0});}
-  }else{
-    // Calendar days in DST zones can have 23 or 25 real hours. Asia/Shanghai
-    // has exactly 24; never squeeze or duplicate actual timestamps to force it.
-    for(let start=window.start;start<window.end;start+=3_600_000)points.push({date:String(start),label:dayjs(start).tz(window.timezone).format("HH:mm"),start,tokens:0,cost:0});
+export function hourlyWorkspacePoints(window: TimeWindow) {
+  const rolling = window.kind === "24h";
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone: window.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  const points = [];
+  // Days can contain 23 or 25 elapsed hours. Include the last instant of a
+  // rolling window in its final bucket without adding a 25th bucket.
+  const end = rolling ? window.start + 86_400_000 : window.end;
+  for (let start = window.start; start < end; start += 3_600_000) {
+    const prefix = rolling ? dayjs(start).tz(window.timezone).format("MM-DD ") : "";
+    points.push({ date: String(start), label: prefix + time.format(start), start, tokens: 0, cost: 0 });
   }
   return points;
 }

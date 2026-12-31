@@ -1,3 +1,4 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import type { PropsWithChildren } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -54,9 +55,7 @@ describe("Skills management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     toggleAppMock.mockResolvedValue(undefined);
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -94,9 +93,7 @@ describe("Skills management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     toggleAppMock.mockResolvedValueOnce(undefined);
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -129,9 +126,7 @@ describe("Skills management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     restoreBackupMock.mockResolvedValueOnce(undefined);
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -169,9 +164,7 @@ describe("Skills management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     restoreBackupMock.mockRejectedValueOnce(new Error("sync failed"));
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -206,9 +199,7 @@ describe("Skills management mutation hooks", () => {
 
   it("removes an uninstalled Skill from cached update results", async () => {
     uninstallMock.mockResolvedValueOnce({ backupPath: null });
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const failures = [
       { owner: "o", name: "r", branch: "main", error: "network down" },
     ];
@@ -241,9 +232,7 @@ describe("Skills management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     uninstallMock.mockRejectedValueOnce(new Error("remove failed"));
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -279,9 +268,7 @@ describe("Skills management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     updateSkillMock.mockRejectedValueOnce(new Error("replace failed"));
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -314,9 +301,7 @@ describe("Skills management mutation hooks", () => {
       releaseInvalidation = resolve;
     });
     deleteBackupMock.mockRejectedValueOnce(new Error("partial delete"));
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     const invalidateSpy = vi
       .spyOn(queryClient, "invalidateQueries")
       .mockImplementation(() => invalidationPending);
@@ -345,9 +330,7 @@ describe("Skills management mutation hooks", () => {
 
   it("removes a successfully deleted backup before a refresh failure", async () => {
     deleteBackupMock.mockResolvedValueOnce(true);
-    const queryClient = new QueryClient({
-      defaultOptions: { mutations: { retry: false } },
-    });
+    const queryClient = createTestQueryClient("mutations");
     queryClient.setQueryData<SkillBackupEntry[]>(
       ["skills", "backups"],
       [

@@ -1,3 +1,4 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import type { PropsWithChildren } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -58,12 +59,7 @@ function makeDiscoverableSkill(): DiscoverableSkill {
 }
 
 function createQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      mutations: { retry: false },
-      queries: { retry: false },
-    },
-  });
+  return createTestQueryClient("both");
 }
 
 function createWrapper(queryClient: QueryClient) {

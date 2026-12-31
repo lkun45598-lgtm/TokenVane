@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -12,12 +12,11 @@ import {
   YAxis,
 } from "recharts";
 import dayjs from "dayjs";
+import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { formatCompactNumber, formatNumber, formatPercent, usd } from "@/tokenvane/lib/formatters";
 import { clientLabel } from "@/tokenvane/lib/remote-usage";
-import { CLIENT_COLORS, groupWorkspaceRows, workspaceTimeline } from "@/tokenvane/lib/usage-workspace";
-import type { UsageRecord } from "@/tokenvane/lib/unified-usage";
-import type { RateOverrides, ReferencePrices } from "@/tokenvane/lib/estimate-pricing";
+import { CLIENT_COLORS, type UsageReport } from "@/tokenvane/lib/usage-workspace";
 import type { TimeWindow } from "@/tokenvane/lib/workspace-time";
 
 const tooltipStyle = {
@@ -29,25 +28,19 @@ const tooltipStyle = {
   boxShadow: "0 8px 30px rgb(0 0 0 / .08)",
 };
 export function WorkspaceTrend({
-  rows,
-  overrides,
-  prices,
+  timeline,
   timeWindow,
-  compact = false,
+  onExplore,
 }: {
-  rows: UsageRecord[];
-  overrides: RateOverrides;
-  prices?: ReferencePrices;
+  timeline: UsageReport["timeline"];
   timeWindow?: TimeWindow;
-  compact?: boolean;
+  onExplore?: () => void;
 }) {
+  const compact = !!onExplore;
+  const total = timeline.points.reduce((sum, point) => sum + point.tokens, 0);
   const { i18n } = useTranslation(),
     zh = i18n.language.startsWith("zh");
   const [metric, setMetric] = useState<"tokens" | "input" | "output" | "cache" | "cost">("tokens");
-  const timeline = useMemo(
-    () => workspaceTimeline(rows, overrides, timeWindow, prices),
-    [rows, overrides, timeWindow, prices],
-  );
   const id = useId().replaceAll(":", "");
   const format =
     metric !== "cost" ? formatCompactNumber : (value: number) => `$${formatCompactNumber(value)}`;
@@ -57,7 +50,7 @@ export function WorkspaceTrend({
       data-testid="workspace-trend"
       data-interval={timeline.interval}
       data-buckets={timeline.points.length}
-      data-chart-tokens={timeline.points.reduce((sum, point) => sum + point.tokens, 0)}
+      data-chart-tokens={total}
     >
       <div className="panel-heading mb-4">
         <div>
@@ -71,7 +64,12 @@ export function WorkspaceTrend({
             · {metric !== "cost" ? "Token" : "USD"}
           </p>
         </div>
-        {!compact && (
+        {onExplore ? (
+          <button className="workspace-link home-trend-link" onClick={onExplore} title={formatNumber(total)}>
+            {zh ? "合计 " : "Total "}{formatCompactNumber(total)} Token
+            <ArrowUpRight size={15} />
+          </button>
+        ) : (
           <div className="workspace-segment" aria-label={zh ? "图表指标" : "Chart metric"}>
             {(
               [
@@ -95,11 +93,11 @@ export function WorkspaceTrend({
             <AreaChart data={timeline.points} margin={{ top: 12, left: 0, right: 16, bottom: 0 }}>
               <defs>
                 <linearGradient id={`usage-${id}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--chart-accent)" stopOpacity={0.22} />
-                  <stop offset="100%" stopColor="var(--chart-accent)" stopOpacity={0.015} />
+                  <stop offset="0%" stopColor="var(--chart-accent)" stopOpacity={0.28} />
+                  <stop offset="100%" stopColor="var(--chart-accent)" stopOpacity={0.025} />
                 </linearGradient>
               </defs>
-              <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="2 5" />
+              <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 5" />
               <XAxis
                 dataKey={timeline.interval === "hour" ? "label" : "date"}
                 axisLine={false}
@@ -145,12 +143,12 @@ export function WorkspaceTrend({
                 type="monotone"
                 dataKey={metric}
                 stroke="var(--chart-accent)"
-                strokeWidth={2.5}
+                strokeWidth={2.75}
                 fill={`url(#usage-${id})`}
                 isAnimationActive={false}
                 dot={
                   timeline.points.length === 1 || compact
-                    ? { r: 3, fill: "var(--chart-accent)", stroke: "var(--bg-card)", strokeWidth: 1.5 }
+                    ? { r: 3.75, fill: "var(--bg-card)", stroke: "var(--chart-accent)", strokeWidth: 2 }
                     : false
                 }
                 activeDot={{ r: 5, stroke: "var(--bg-card)", strokeWidth: 3 }}
@@ -177,22 +175,14 @@ export function WorkspaceTrend({
   );
 }
 export function WorkspaceClients({
-  rows,
-  overrides,
-  prices,
+  groups,
   onClient,
 }: {
-  rows: UsageRecord[];
-  overrides: RateOverrides;
-  prices?: ReferencePrices;
+  groups: UsageReport["clients"];
   onClient: (client: string) => void;
 }) {
   const { i18n } = useTranslation(),
     zh = i18n.language.startsWith("zh");
-  const groups = useMemo(
-    () => groupWorkspaceRows(rows, "client", overrides, prices),
-    [rows, overrides, prices],
-  );
   const total = groups.reduce((sum, row) => sum + row.tokens, 0);
   return (
     <section className="workspace-panel p-5" data-testid="workspace-clients">

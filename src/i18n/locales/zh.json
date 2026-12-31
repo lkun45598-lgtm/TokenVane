@@ -4762,6 +4762,7 @@
     },
     "updatedAt": "{{time}}更新",
     "clickToRefresh": "点击重新查询",
+    "manualOverview": "尚无额度信息，可刷新或检查账号状态",
     "manualIdle": "点刷新查询额度",
     "resetCredits": {
       "label": "重置",

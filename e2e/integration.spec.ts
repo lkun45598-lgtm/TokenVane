@@ -161,12 +161,20 @@ describe("TokenVane integrated desktop application", () => {
     await nav("用量分析");
     await browser.setWindowSize(1440, 960);
     await browser.waitUntil(async () => (await total()) === 1133);
-    const surfaces = await browser.execute(() =>
-      [".desktop-sidebar", "#content-area", "#main-content", ".analytics-kpi-grid"].map(
-        (selector) => getComputedStyle(document.querySelector(selector)!).backgroundColor,
-      ),
-    );
-    expect(surfaces).toEqual(Array(4).fill("rgb(255, 255, 255)"));
+    const surfaces = await browser.execute(() => {
+      // WebView2 and WKWebView can serialize color-mix() differently.
+      const swatch = document.createElement("canvas").getContext("2d")!;
+      return [".desktop-sidebar", "#content-area", "#main-content", ".analytics-kpi-grid"].map(
+        (selector) => {
+          swatch.clearRect(0, 0, 1, 1);
+          swatch.fillStyle = getComputedStyle(document.querySelector(selector)!).backgroundColor;
+          swatch.fillRect(0, 0, 1, 1);
+          return Array.from(swatch.getImageData(0, 0, 1, 1).data);
+        },
+      );
+    });
+    const white = [255, 255, 255, 255];
+    expect(surfaces).toEqual([white, white, [245, 251, 250, 255], white]);
     await browser.saveScreenshot(resolve("artifacts/tokenvane-light-1440.png"));
   });
   it("switches a provider and forwards an actual request through the local proxy", async () => {

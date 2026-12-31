@@ -127,6 +127,8 @@ export const CodexOAuthSection: React.FC<CodexOAuthSectionProps> = ({
     isSwitchingNativeAccount,
     switchNativeAccount,
     importLegacyAccounts,
+    saveCurrent,
+    isSaving,
     isImportingLegacyAccounts,
     nativeMessage,
     refetchNativeLogin,
@@ -536,11 +538,15 @@ export const CodexOAuthSection: React.FC<CodexOAuthSectionProps> = ({
                 disabled={isNativeLoginLoading || isSwitchingNativeAccount}
                 onClick={refetchNativeLogin}
               >
-                重试
+                {t("common.retry")}
               </Button>
             </div>
           )}
           {nativeMessage && <p role="status">{nativeMessage}</p>}
+          <Button type="button" variant="neutral" size="compact" onClick={saveCurrent}
+            disabled={isSaving || isSwitchingNativeAccount || isImportingLegacyAccounts}>
+            {i18n.language.startsWith("zh") ? "保存当前登录" : "Save current login"}
+          </Button>
           {nativeLogin?.legacyAvailable && (
             <Button
               type="button"

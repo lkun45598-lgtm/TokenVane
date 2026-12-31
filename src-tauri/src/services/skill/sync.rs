@@ -15,7 +15,8 @@ impl SkillService {
     ///
     /// 命令层用 `to_string()` 把错误交给前端，只显示最外层 context，所以系统错误
     /// （如 Windows 的 `os error 5`）必须写进消息本身，否则用户只看到「失败」。
-    pub(super) fn create_symlink(src: &Path, dest: &Path) -> Result<()> {
+    #[doc(hidden)]
+    pub fn create_symlink(src: &Path, dest: &Path) -> Result<()> {
         #[cfg(unix)]
         let result = std::os::unix::fs::symlink(src, dest);
         #[cfg(windows)]

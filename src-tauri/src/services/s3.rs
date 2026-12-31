@@ -101,12 +101,12 @@ fn bucket_base_url(creds: &S3Credentials) -> String {
 }
 
 /// Build the full URL for an S3 object.
-fn build_object_url(creds: &S3Credentials, key: &str) -> String {
+pub(crate) fn build_object_url(creds: &S3Credentials, key: &str) -> String {
     format!("{}/{}", bucket_base_url(creds), key.trim_start_matches('/'))
 }
 
 /// Build the bucket-level URL (for HEAD bucket / test connection).
-fn build_bucket_url(creds: &S3Credentials) -> String {
+pub(crate) fn build_bucket_url(creds: &S3Credentials) -> String {
     format!("{}/", bucket_base_url(creds))
 }
 
@@ -120,7 +120,7 @@ fn hmac_sha256(key: &[u8], data: &[u8]) -> Vec<u8> {
     mac.finalize().into_bytes().to_vec()
 }
 
-fn sha256_hex(data: &[u8]) -> String {
+pub(crate) fn sha256_hex(data: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     format!("{:x}", Sha256::digest(data))
 }
@@ -149,7 +149,7 @@ fn uri_encode(input: &str, encode_slash: bool) -> String {
 ///
 /// Mutates `headers` by adding `host`, `x-amz-date`, `x-amz-content-sha256`,
 /// and the final `authorization` header.
-fn sign_request(
+pub(crate) fn sign_request(
     method: &str,
     url: &Url,
     headers: &mut reqwest::header::HeaderMap,

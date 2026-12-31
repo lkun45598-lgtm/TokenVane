@@ -34,6 +34,10 @@ if (
   });
 }
 
+// Radix Select scrolls its active option into view when opened with the keyboard.
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
 if (!Element.prototype.hasPointerCapture) {
   Element.prototype.hasPointerCapture = () => false;
 }

@@ -7,7 +7,7 @@ import { parseRateFields, referencePrice, type Rates } from "../lib/estimate-pri
 import { updatePriceCatalog } from "../lib/estimate-price-catalog";
 import { modelSearchKey, saveEstimateRates, type EstimateGroup } from "../lib/unified-usage";
 import { formatNumber } from "../lib/formatters";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { ModelName } from "./model-usage";
 import { useUsageWorkspace } from "./usage-workspace-context";
 
@@ -120,7 +120,7 @@ export function PricingPanel({ groups }: { groups: EstimateGroup[] }) {
         <div className="text-xs text-muted-foreground" data-testid="reference-price-date">
           {text("参考价日期", "Rate date")} {priceDate} · USD / {text("百万 Token", "1M tokens")}
         </div>
-        <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => void update()}>
+        <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void update()}>
           <RefreshCw size={14} className={busy === "updating" ? "animate-spin" : ""} />
           {busy === "updating"
             ? text("更新中…", "Updating…")
@@ -242,7 +242,7 @@ export function PricingPanel({ groups }: { groups: EstimateGroup[] }) {
                     ? text("保存中…", "Saving…")
                     : text("保存并重新估价", "Save and reprice")}
                 </Button>
-                <Button size="sm" variant="secondary" disabled={!custom} onClick={() => void persist(true)}>
+                <Button size="sm" variant="outline" disabled={!custom} onClick={() => void persist(true)}>
                   {text("清除自定义价", "Clear custom rates")}
                 </Button>
               </div>

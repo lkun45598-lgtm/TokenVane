@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createTestQueryClient } from "../utils/testQueryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
   render,
@@ -55,12 +56,7 @@ const renderPage = (
   appId = "codex",
   props: Partial<Parameters<typeof SessionManagerPage>[0]> = {},
 ) => {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
+  const client = createTestQueryClient("both");
 
   return {
     client,

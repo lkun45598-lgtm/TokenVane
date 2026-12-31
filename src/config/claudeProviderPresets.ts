@@ -1,3 +1,4 @@
+import { namedProvider, providerLinks, partner } from "./providerLinks";
 /**
  * 预设供应商配置模板
  */
@@ -74,11 +75,23 @@ export interface ProviderPreset extends PresetFamilyFields {
   modelsUrl?: string;
 }
 
+function claudeSettings(url: string, model?: string, haiku = model, sonnet = model, opus = model) {
+  const env = { ANTHROPIC_BASE_URL: url, ANTHROPIC_AUTH_TOKEN: "" };
+  if (model === undefined) return { env };
+  return {
+    env: {
+      ...env,
+      ANTHROPIC_MODEL: model,
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: haiku,
+      ANTHROPIC_DEFAULT_SONNET_MODEL: sonnet,
+      ANTHROPIC_DEFAULT_OPUS_MODEL: opus,
+    },
+  };
+}
+
 export const providerPresets: ProviderPreset[] = [
   {
-    name: "TokenPlus",
-    websiteUrl: "https://www.tokenplus.cn/",
-    apiKeyUrl: "https://www.tokenplus.cn/workspace",
+    ...namedProvider("TokenPlus"),
     category: "aggregator",
     partnerPromotionKey: "tokenplus",
     icon: "tokenplus",
@@ -213,15 +226,8 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#6366F1",
   },
   {
-    name: "PackyCode",
-    websiteUrl: "https://www.packyapi.ai",
-    apiKeyUrl: "https://www.packyapi.ai/register?aff=cc-switch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.packyapi.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("PackyCode"),
+    settingsConfig: claudeSettings("https://www.packyapi.ai"),
     // 请求地址候选（用于地址管理/测速）
     endpointCandidates: [
       "https://www.packyapi.ai",
@@ -235,31 +241,15 @@ export const providerPresets: ProviderPreset[] = [
     icon: "packycode",
   },
   {
-    name: "APINebula",
-    websiteUrl: "https://apinebula.ai",
-    apiKeyUrl: "https://apinebula.ai/VjM74M",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://apinebula.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("APINebula"),
+    settingsConfig: claudeSettings("https://apinebula.ai"),
     endpointCandidates: ["https://apinebula.ai"],
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "apinebula",
-    icon: "apinebula",
+    ...partner("apinebula"),
   },
   {
-    name: "AICodeMirror",
-    websiteUrl: "https://www.aicodemirror.ai",
-    apiKeyUrl: "https://www.aicodemirror.ai/register?invitecode=9915W3",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.aicodemirror.ai/api/claudecode",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("AICodeMirror"),
+    settingsConfig: claudeSettings("https://api.aicodemirror.ai/api/claudecode"),
     endpointCandidates: ["https://api.aicodemirror.ai/api/claudecode"],
     category: "third_party",
     isPartner: true, // 合作伙伴
@@ -279,15 +269,10 @@ export const providerPresets: ProviderPreset[] = [
       },
     },
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "patewayai",
-    icon: "pateway",
+    ...partner("patewayai", "pateway"),
   },
   {
-    name: "Modelflare",
-    websiteUrl: "https://modelflare.dev",
-    apiKeyUrl:
-      "https://modelflare.dev/sign-up?utm_medium=referral&utm_source=ccswitch",
+    ...namedProvider("Modelflare"),
     // 官方 Claude Code 文档（docs.modelflare.dev/guides/clients/claude-code，
     // 2026-10-15 核对）：Anthropic 客户端 base 用站点根（不带 /v1）、Key 填
     // AUTH_TOKEN。主模型与 Sonnet / Opus 跟随 Claude Code 默认；Haiku 档按
@@ -306,95 +291,45 @@ export const providerPresets: ProviderPreset[] = [
       "https://origin.modelflare.dev",
     ],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "modelflare",
-    icon: "modelflare",
+    ...partner("modelflare"),
   },
   {
-    name: "hao.ai",
-    websiteUrl: "https://hao.ai",
-    apiKeyUrl: "https://hao.ai/invite/DTBZS3OR",
+    ...namedProvider("hao.ai"),
     // 接入文档 hao.ai/docs/integrations/claude-code/model-provider 与
     // hao.ai/vibe-coding（2026-10-21 核对）：Anthropic Messages 在 /anthropic，
     // 只配地址和 Key、模型留空即用 Claude Code 默认模型。目录里的 ID 带 anthropic/
     // 前缀，但官方给 Claude Code 的配置不覆盖模型
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.hao.ai/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    settingsConfig: claudeSettings("https://api.hao.ai/anthropic"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "haoai",
-    icon: "haoai",
+    ...partner("haoai"),
   },
   {
-    name: "StringAI",
-    websiteUrl: "https://www.string.ink",
-    apiKeyUrl: "https://www.string.ink/register?ref=661AE533A60AF110",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.string.ink",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("StringAI"),
+    settingsConfig: claudeSettings("https://www.string.ink"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "stringai",
-    icon: "stringai",
+    ...partner("stringai"),
   },
   {
-    name: "FennoAI",
-    websiteUrl: "https://api.fenno.ai",
-    apiKeyUrl:
-      "https://api.fenno.ai/register?redirect=/purchase?tab=subscription%26group=16&aff=P9MR3D3PLCNL",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.fenno.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("FennoAI"),
+    settingsConfig: claudeSettings("https://api.fenno.ai"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "fenno",
-    icon: "fenno",
+    ...partner("fenno"),
   },
   {
-    name: "RunAPI",
-    websiteUrl: "https://runapi.host",
-    apiKeyUrl: "https://runapi.host/register?aff=iOKB",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://runapi.host",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("RunAPI"),
+    settingsConfig: claudeSettings("https://runapi.host"),
     endpointCandidates: ["https://runapi.host", "https://runapi.co"],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "runapi",
-    icon: "runapi",
+    ...partner("runapi"),
   },
   {
-    name: "OpenModel",
-    websiteUrl: "https://www.openmodel.ai",
-    apiKeyUrl: "https://www.openmodel.ai?ref=cc-switch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.openmodel.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("OpenModel"),
+    settingsConfig: claudeSettings("https://api.openmodel.ai"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "openmodel",
-    icon: "openmodel",
+    ...partner("openmodel"),
   },
   {
-    name: "GrooRoute Pro",
-    websiteUrl: "https://grooroute.pro",
-    apiKeyUrl: "https://grooroute.pro/sign-up?aff=qqm9",
+    ...namedProvider("GrooRoute Pro"),
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://grooroute.pro",
@@ -404,14 +339,10 @@ export const providerPresets: ProviderPreset[] = [
     },
     endpointCandidates: ["https://grooroute.pro", "https://grooroute.xyz"],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "grooroute",
-    icon: "grooroute",
+    ...partner("grooroute"),
   },
   {
-    name: "BuyToken",
-    websiteUrl: "https://buytoken.work",
-    apiKeyUrl: "https://buytoken.work/sign-up?aff=cc-switch",
+    ...namedProvider("BuyToken"),
     // 接入文档 buytoken.work/docs（2026-10-23 核对）：Anthropic Messages 在
     // 站点根，Key 按分组发（Claude 分组的 Key 调不了 gpt-*）。Haiku 只有带日期的
     // claude-haiku-4-5-20251001，不带日期会失败
@@ -423,15 +354,12 @@ export const providerPresets: ProviderPreset[] = [
       },
     },
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "buytoken",
-    icon: "buytoken",
+    ...partner("buytoken"),
   },
   {
     name: "TokenFactory",
     nameKey: "providerForm.presets.tokenfactory",
-    websiteUrl: "https://tokenfactory.cn",
-    apiKeyUrl: "https://console.tokenfactory.cn/login",
+    ...providerLinks["TokenFactory"],
     // 官方 Claude Code 文档（docs.tokenfactory.cn/tools/claude-code，
     // 2026-10-15 核对）：base 保留 /anthropic、Key 填 AUTH_TOKEN。平台只有
     // 国产模型；Haiku 档（后台任务与 Explore 子代理）用 deepseek-v4.1-flash，
@@ -439,16 +367,13 @@ export const providerPresets: ProviderPreset[] = [
     // 模型窗口均 1M（api.tokenfactory.cn/v1/public/models），全档预勾 1M。带
     // context-1m beta 头的请求能过网关的请求头校验（假 Key 实测照常走到
     // 鉴权 401），未经真 Key 实测
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.tokenfactory.cn/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "glm-5.3[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "glm-5.3[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "kimi-k3[1m]",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://api.tokenfactory.cn/anthropic",
+      "glm-5.3[1m]",
+      "deepseek-v4.1-flash[1m]",
+      "glm-5.3[1m]",
+      "kimi-k3[1m]",
+    ),
     endpointCandidates: ["https://api.tokenfactory.cn/anthropic"],
     category: "aggregator",
     icon: "tokenfactory",
@@ -463,75 +388,42 @@ export const providerPresets: ProviderPreset[] = [
     // "修正"）；标注 Coming soon 的 deepseek-v4-pro-0813 / glm-5.3 不收。
     // 2026-10-25 DeepSeek Pro 贵且效果不如 Flash，全角色改用产品页已列的
     // deepseek-v4.1-flash（未经 Key 实测）
-    name: "FluxA Token Plan",
-    websiteUrl: "https://agentmarket.fluxapay.xyz/",
-    apiKeyUrl: "https://agentmarket.fluxapay.xyz/marketplace/tokenplans",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://api.baiduqianfan.ai/anthropic/tokenplan/team",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "deepseek-v4.1-flash[1m]",
-      },
-    },
+    ...namedProvider("FluxA Token Plan"),
+    settingsConfig: claudeSettings(
+      "https://api.baiduqianfan.ai/anthropic/tokenplan/team",
+      "deepseek-v4.1-flash[1m]",
+    ),
     endpointCandidates: [
       "https://api.baiduqianfan.ai/anthropic/tokenplan/team",
     ],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "fluxa",
-    icon: "fluxa",
+    ...partner("fluxa"),
   },
   {
     name: "SudoCode.chat",
     family: "sudocode",
-    websiteUrl: "https://sudocode.chat",
-    apiKeyUrl:
-      "https://sudocode.chat/sign-up?aff=CC-SWITCH&utm_source=cc-switch&utm_medium=sponsor&utm_campaign=ccswitch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.sudocode.chat",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...providerLinks["SudoCode.chat"],
+    settingsConfig: claudeSettings("https://api.sudocode.chat"),
     endpointCandidates: [
       "https://api.sudocode.chat",
       "https://api.sudorelay.com",
     ],
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "sudocode",
-    icon: "sudocode",
+    ...partner("sudocode"),
   },
   {
     name: "SudoCode.us",
     family: "sudocode",
-    websiteUrl: "https://sudocode.us",
-    apiKeyUrl: "https://sudocode.us",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://sudocode.us",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...providerLinks["SudoCode.us"],
+    settingsConfig: claudeSettings("https://sudocode.us"),
     endpointCandidates: ["https://sudocode.us", "https://sudocode.run"],
     category: "third_party",
     isPartner: true,
     icon: "sudocode-us",
   },
   {
-    name: "AIGoCode",
-    websiteUrl: "https://aigocode.net",
-    apiKeyUrl: "https://aigocode.net/invite/CC-SWITCH",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.aigocode.dev",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("AIGoCode"),
+    settingsConfig: claudeSettings("https://api.aigocode.dev"),
     // 请求地址候选（用于地址管理/测速）
     endpointCandidates: [
       "https://api.aigocode.dev",
@@ -546,30 +438,15 @@ export const providerPresets: ProviderPreset[] = [
   {
     name: "Qiniu",
     nameKey: "providerForm.presets.qiniu",
-    websiteUrl: "https://s.qiniu.com/nMvAvy",
-    apiKeyUrl: "https://s.qiniu.com/nMvAvy",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.qnaigc.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...providerLinks["Qiniu"],
+    settingsConfig: claudeSettings("https://api.qnaigc.com"),
     endpointCandidates: ["https://api.qnaigc.com", "https://api.modelink.ai"],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "qiniu",
-    icon: "qiniu",
+    ...partner("qiniu"),
   },
   {
-    name: "AICoding",
-    websiteUrl: "https://aicoding.inc",
-    apiKeyUrl: "https://aicoding.inc/i/CCSWITCH",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.aicoding.inc",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("AICoding"),
+    settingsConfig: claudeSettings("https://api.aicoding.inc"),
     endpointCandidates: ["https://api.aicoding.inc"],
     category: "third_party",
     isPartner: true, // 合作伙伴
@@ -578,24 +455,13 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "SubRouter",
-    websiteUrl: "https://subrouter.ai",
-    apiKeyUrl: "https://subrouter.ai/register?aff=l3ri",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://subrouter.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("SubRouter"),
+    settingsConfig: claudeSettings("https://subrouter.ai"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "subrouter",
-    icon: "subrouter",
+    ...partner("subrouter"),
   },
   {
-    name: "OspreyAI",
-    websiteUrl: "https://open.ospreyai.cn",
-    apiKeyUrl: "https://open.ospreyai.cn",
+    ...namedProvider("OspreyAI"),
     // open.ospreyai.cn/api/pricing（2026-10-30）：Claude 走 /v1/messages，Haiku 只有
     // 不带日期的 claude-haiku-4-5（没有 haiku-5-5）
     settingsConfig: {
@@ -606,123 +472,68 @@ export const providerPresets: ProviderPreset[] = [
       },
     },
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "ospreyai",
-    icon: "ospreyai",
+    ...partner("ospreyai"),
   },
   {
     name: "Shengsuanyun",
     nameKey: "providerForm.presets.shengsuanyun",
-    websiteUrl: "https://www.shengsuanyun.com/?from=CH_4HHXMRYF",
-    apiKeyUrl: "https://www.shengsuanyun.com/?from=CH_4HHXMRYF",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://router.shengsuanyun.com/api",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "anthropic/claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "anthropic/claude-haiku-5.5",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "anthropic/claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "anthropic/claude-opus-5.5",
-      },
-    },
+    ...providerLinks["Shengsuanyun"],
+    settingsConfig: claudeSettings(
+      "https://router.shengsuanyun.com/api",
+      "anthropic/claude-sonnet-5.5",
+      "anthropic/claude-haiku-5.5",
+      "anthropic/claude-sonnet-5.5",
+      "anthropic/claude-opus-5.5",
+    ),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "shengsuanyun",
-    icon: "shengsuanyun",
+    ...partner("shengsuanyun"),
   },
   {
-    name: "88API",
-    websiteUrl: "https://88api.ai",
-    apiKeyUrl: "https://88api.ai/sign-up?aff=HSGY",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.88api.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("88API"),
+    settingsConfig: claudeSettings("https://api.88api.ai"),
     endpointCandidates: ["https://api.88api.ai", "https://88api.ai"],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "88api",
-    icon: "88api",
+    ...partner("88api"),
   },
   {
-    name: "APIKEY.FUN",
-    websiteUrl: "https://apikey.fan",
-    apiKeyUrl: "https://apikey.fan/register?aff=CCSwitch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.apikey.fan",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("APIKEY.FUN"),
+    settingsConfig: claudeSettings("https://api.apikey.fan"),
     endpointCandidates: [
       "https://api.apikey.fan",
       "https://api.apikey.fun",
       "https://slb.apikey.fun",
     ],
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "apikeyfun",
-    icon: "apikeyfun",
+    ...partner("apikeyfun"),
   },
   {
-    name: "9527CODE",
-    websiteUrl: "https://9527.codes/register?channel=ccs",
-    apiKeyUrl: "https://9527.codes/register?channel=ccs",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://9527.codes",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("9527CODE"),
+    settingsConfig: claudeSettings("https://9527.codes"),
     endpointCandidates: [
       "https://9527.codes",
       "https://api.9527.codes",
       "https://cdn.9527.codes",
     ],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "9527code",
-    icon: "9527code",
+    ...partner("9527code"),
   },
   {
     name: "ClaudeAPI",
     websiteUrl: "https://www.apito.ai",
     apiKeyUrl: "https://console.apito.ai/agent/register/pQBql2buaqiX3dDS",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://gw.apito.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    settingsConfig: claudeSettings("https://gw.apito.ai"),
     category: "aggregator",
     icon: "claudeapi",
   },
   {
-    name: "Code0",
-    websiteUrl: "https://code0.ai",
-    apiKeyUrl: "https://code0.ai/agent/register/B2XHxGjGmRvqgznY",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://code0.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("Code0"),
+    settingsConfig: claudeSettings("https://code0.ai"),
     category: "aggregator",
     icon: "code0",
   },
   {
-    name: "TeamoRouter",
-    websiteUrl: "https://teamorouter.com",
-    apiKeyUrl:
-      "https://teamorouter.com/?utm_source=cc_switch&utm_medium=referral&utm_campaign=ai_directory",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.teamorouter.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("TeamoRouter"),
+    settingsConfig: claudeSettings("https://api.teamorouter.com"),
     category: "aggregator",
     isPartner: true,
     partnerPromotionKey: "teamorouter",
@@ -730,19 +541,11 @@ export const providerPresets: ProviderPreset[] = [
     icon: "teamorouter",
   },
   {
-    name: "PPIO",
-    websiteUrl: "https://ppio.com",
-    apiKeyUrl: "https://ppio.com/activity/ccswitch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.ppio.com/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "deepseek/deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "deepseek/deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "deepseek/deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "deepseek/deepseek-v4.1-flash[1m]",
-      },
-    },
+    ...namedProvider("PPIO"),
+    settingsConfig: claudeSettings(
+      "https://api.ppio.com/anthropic",
+      "deepseek/deepseek-v4.1-flash[1m]",
+    ),
     category: "aggregator",
     isPartner: true,
     partnerPromotionKey: "ppio",
@@ -752,100 +555,50 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#2874FF",
   },
   {
-    name: "ClaudeCN",
-    websiteUrl: "https://claudecn.top",
-    apiKeyUrl: "https://claudecn.ai/register?aff=HEL9",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://claudecn.top",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("ClaudeCN"),
+    settingsConfig: claudeSettings("https://claudecn.top"),
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "claudecn",
-    icon: "claudecn",
+    ...partner("claudecn"),
   },
   {
     name: "火山 Agent Plan",
     family: "volcengine",
     planKey: "agentPlan",
-    websiteUrl:
-      "https://www.volcengine.com/activity/agentplan?ac=MMAP8JTTCAQ2&rc=6J6FV5N2&utm_source=OWO&utm_medium=devrel-1&utm_campaign=hw&utm_term=ccswitch&utm_content=hw",
-    apiKeyUrl:
-      "https://www.volcengine.com/activity/agentplan?ac=MMAP8JTTCAQ2&rc=6J6FV5N2&utm_source=OWO&utm_medium=devrel-1&utm_campaign=hw&utm_term=ccswitch&utm_content=hw",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://ark.cn-beijing.volces.com/api/plan",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "ark-code-latest",
-      },
-    },
+    ...providerLinks["火山 Agent Plan"],
+    settingsConfig: claudeSettings(
+      "https://ark.cn-beijing.volces.com/api/plan",
+      "ark-code-latest",
+    ),
     category: "cn_official",
-    isPartner: true,
-    partnerPromotionKey: "volcengine_agentplan",
-    icon: "huoshan",
-    iconColor: "#3370FF",
+    ...partner("volcengine_agentplan", "huoshan", "#3370FF"),
   },
   {
     name: "火山 Coding Plan",
     family: "volcengine",
     planKey: "codingPlan",
-    websiteUrl:
-      "https://www.volcengine.com/activity/codingplan?ac=MMAP8JTTCAQ2&rc=6J6FV5N2&utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    apiKeyUrl:
-      "https://www.volcengine.com/activity/codingplan?ac=MMAP8JTTCAQ2&rc=6J6FV5N2&utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://ark.cn-beijing.volces.com/api/coding",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "ark-code-latest",
-      },
-    },
+    ...providerLinks["火山 Coding Plan"],
+    settingsConfig: claudeSettings(
+      "https://ark.cn-beijing.volces.com/api/coding",
+      "ark-code-latest",
+    ),
     category: "cn_official",
-    isPartner: true,
-    partnerPromotionKey: "volcengine_codingplan",
-    icon: "huoshan",
-    iconColor: "#3370FF",
+    ...partner("volcengine_codingplan", "huoshan", "#3370FF"),
   },
   {
-    name: "BytePlus",
-    websiteUrl:
-      "https://www.byteplus.com/en/product/modelark?utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    apiKeyUrl:
-      "https://www.byteplus.com/en/product/modelark?utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://ark.ap-southeast.bytepluses.com/api/coding",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "ark-code-latest",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "ark-code-latest",
-      },
-    },
+    ...namedProvider("BytePlus"),
+    settingsConfig: claudeSettings(
+      "https://ark.ap-southeast.bytepluses.com/api/coding",
+      "ark-code-latest",
+    ),
     category: "cn_official",
-    isPartner: true,
-    partnerPromotionKey: "byteplus",
-    icon: "byteplus",
-    iconColor: "#3370FF",
+    ...partner("byteplus", "byteplus", "#3370FF"),
   },
   {
     name: "Volcengine Doubao",
     family: "volcengine",
     planKey: "payg",
     nameKey: "providerForm.presets.doubaoseed",
-    websiteUrl:
-      "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey?apikey=%7B%7D&utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    apiKeyUrl:
-      "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey?apikey=%7B%7D&utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
+    ...providerLinks["Volcengine Doubao"],
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://ark.cn-beijing.volces.com/api/compatible",
@@ -857,17 +610,13 @@ export const providerPresets: ProviderPreset[] = [
       },
     },
     category: "cn_official",
-    isPartner: true,
-    partnerPromotionKey: "doubaoseed",
-    icon: "doubao",
-    iconColor: "#3370FF",
+    ...partner("doubaoseed", "doubao", "#3370FF"),
   },
   {
     name: "SiliconFlow",
     family: "siliconflow",
     regionKey: "cn",
-    websiteUrl: "https://siliconflow.cn",
-    apiKeyUrl: "https://cloud.siliconflow.cn/i/YflgU2Ve",
+    ...providerLinks["SiliconFlow"],
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api.siliconflow.cn",
@@ -880,62 +629,30 @@ export const providerPresets: ProviderPreset[] = [
       },
     },
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "siliconflow",
-    icon: "siliconflow",
-    iconColor: "#6E29F6",
+    ...partner("siliconflow", "siliconflow", "#6E29F6"),
   },
   {
     name: "SiliconFlow en",
     family: "siliconflow",
     regionKey: "intl",
-    websiteUrl: "https://siliconflow.com",
-    apiKeyUrl: "https://cloud.siliconflow.cn/i/YflgU2Ve",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.siliconflow.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "MiniMaxAI/MiniMax-M3[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "MiniMaxAI/MiniMax-M3[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "MiniMaxAI/MiniMax-M3[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "MiniMaxAI/MiniMax-M3[1m]",
-      },
-    },
+    ...providerLinks["SiliconFlow en"],
+    settingsConfig: claudeSettings("https://api.siliconflow.com", "MiniMaxAI/MiniMax-M3[1m]"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "siliconflow",
-    icon: "siliconflow",
-    iconColor: "#000000",
+    ...partner("siliconflow", "siliconflow", "#000000"),
   },
   {
-    name: "A6API",
-    websiteUrl: "https://www.a6api.vip",
-    apiKeyUrl: "https://a6api.vip/register?aff=AqNr",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.a6api.vip",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("A6API"),
+    settingsConfig: claudeSettings("https://api.a6api.vip"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "a6api",
-    icon: "a6api",
+    ...partner("a6api"),
   },
   {
     name: "Compshare",
     family: "compshare",
     planKey: "payg",
     nameKey: "providerForm.presets.ucloud",
-    websiteUrl: "https://www.compshare.cn",
-    apiKeyUrl:
-      "https://www.compshare.cn/coding-plan?ytag=GPU_YY_YX_git_cc-switch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.modelverse.cn",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...providerLinks["Compshare"],
+    settingsConfig: claudeSettings("https://api.modelverse.cn"),
     endpointCandidates: ["https://api.modelverse.cn"],
     category: "aggregator",
     isPartner: true, // 合作伙伴
@@ -948,15 +665,8 @@ export const providerPresets: ProviderPreset[] = [
     family: "compshare",
     planKey: "codingPlan",
     nameKey: "providerForm.presets.ucloudCoding",
-    websiteUrl: "https://www.compshare.cn",
-    apiKeyUrl:
-      "https://www.compshare.cn/coding-plan?ytag=GPU_YY_YX_git_cc-switch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://cp.compshare.cn",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...providerLinks["Compshare"],
+    settingsConfig: claudeSettings("https://cp.compshare.cn"),
     endpointCandidates: ["https://cp.compshare.cn"],
     category: "aggregator",
     isPartner: true, // 合作伙伴
@@ -965,29 +675,15 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "CCSub",
-    websiteUrl: "https://www.ccsub.net",
-    apiKeyUrl: "https://www.ccsub.net/register?ref=Y6Z8DXEA",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.ccsub.net",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("CCSub"),
+    settingsConfig: claudeSettings("https://www.ccsub.net"),
     category: "aggregator",
     isPartner: true,
     icon: "ccsub",
   },
   {
-    name: "SSSAiCode",
-    websiteUrl: "https://sssaicodeapi.com",
-    apiKeyUrl: "https://sssaicodeapi.com/register?ref=DCP0SM",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://node-hk.sssaicodeapi.com/api",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("SSSAiCode"),
+    settingsConfig: claudeSettings("https://node-hk.sssaicodeapi.com/api"),
     endpointCandidates: [
       "https://node-hk.sssaicodeapi.com/api",
       "https://node-hk.sssaiapi.com/api",
@@ -1000,31 +696,15 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "SoleAPI",
-    websiteUrl: "https://soleapi.com",
-    apiKeyUrl: "https://soleapi.com/r/ccswitch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://soleapi.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("SoleAPI"),
+    settingsConfig: claudeSettings("https://soleapi.com"),
     endpointCandidates: ["https://soleapi.com"],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "soleapi",
-    icon: "soleapi",
+    ...partner("soleapi"),
   },
   {
-    name: "Micu",
-    websiteUrl: "https://www.micuapi.ai",
-    apiKeyUrl: "https://www.micuapi.ai/register?aff=aOYQ",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.micuapi.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("Micu"),
+    settingsConfig: claudeSettings("https://www.micuapi.ai"),
     endpointCandidates: ["https://www.micuapi.ai"],
     category: "third_party",
     isPartner: true, // 合作伙伴
@@ -1033,31 +713,14 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "RightCode",
-    websiteUrl: "https://www.rightapi.ai",
-    apiKeyUrl: "https://www.rightapi.ai/register?aff=CCSWITCH",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.rightapi.ai/claude",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("RightCode"),
+    settingsConfig: claudeSettings("https://www.rightapi.ai/claude"),
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "rightcode",
-    icon: "rc",
-    iconColor: "#E96B2C",
+    ...partner("rightcode", "rc", "#E96B2C"),
   },
   {
-    name: "Cubence",
-    websiteUrl: "https://cubence.com",
-    apiKeyUrl: "https://cubence.com/signup?code=CCSWITCH&source=ccs",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.cubence.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("Cubence"),
+    settingsConfig: claudeSettings("https://api.cubence.com"),
     endpointCandidates: [
       "https://api.cubence.com",
       "https://api-cf.cubence.com",
@@ -1071,15 +734,8 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "CrazyRouter",
-    websiteUrl: "https://www.crazyrouter.com",
-    apiKeyUrl: "https://www.crazyrouter.com/register?aff=OZcm&ref=cc-switch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://cn.crazyrouter.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("CrazyRouter"),
+    settingsConfig: claudeSettings("https://cn.crazyrouter.com"),
     endpointCandidates: ["https://cn.crazyrouter.com"],
     category: "third_party",
     isPartner: true, // 合作伙伴
@@ -1088,15 +744,8 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "DMXAPI",
-    websiteUrl: "https://www.dmxapi.cn",
-    apiKeyUrl: "https://www.dmxapi.cn",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.dmxapi.cn",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("DMXAPI"),
+    settingsConfig: claudeSettings("https://www.dmxapi.cn"),
     // 请求地址候选（用于地址管理/测速），用户可自行选择/覆盖
     endpointCandidates: ["https://www.dmxapi.cn", "https://api.dmxapi.cn"],
     category: "aggregator",
@@ -1105,9 +754,7 @@ export const providerPresets: ProviderPreset[] = [
     icon: "dmxapi",
   },
   {
-    name: "XycAi",
-    websiteUrl: "https://xycai.us",
-    apiKeyUrl: "https://xycai.us/register?aff=Uhu9",
+    ...namedProvider("XycAi"),
     // 说明：该供应商使用 ANTHROPIC_API_KEY（而非 ANTHROPIC_AUTH_TOKEN）
     apiKeyField: "ANTHROPIC_API_KEY",
     settingsConfig: {
@@ -1118,26 +765,15 @@ export const providerPresets: ProviderPreset[] = [
     },
     endpointCandidates: ["https://apicdn.xycai.us", "https://apicdn.xyc.ai"],
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "xycai",
-    icon: "xycai",
+    ...partner("xycai"),
   },
   {
-    name: "AllTokens",
-    websiteUrl: "https://alltokens.cc",
-    apiKeyUrl: "https://alltokens.cc/register",
+    ...namedProvider("AllTokens"),
     // Sub2API 网关：Key 绑定单个分组，须用 Claude 分组的 Key（分组与模型见
     // alltokens.cc/api/v1/model-plaza，2026-10-17 核对）
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://alltokens.cc",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    settingsConfig: claudeSettings("https://alltokens.cc"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "alltokens",
-    icon: "alltokens",
+    ...partner("alltokens"),
   },
   {
     name: "AllTokens SI",
@@ -1147,61 +783,37 @@ export const providerPresets: ProviderPreset[] = [
     // 官方 CC Switch 接入文档（alltokens.si/docs/cc-switch/configure）：Anthropic
     // base 用站点根。目录里 Claude ID 用点号（claude-sonnet-5.5，非 5-5），没有
     // Haiku（alltokens.si/api/pricing，2026-10-19），故四档全部写明、Haiku 指向 Sonnet
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://alltokens.si",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "claude-opus-5.5",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://alltokens.si",
+      "claude-sonnet-5.5",
+      "claude-sonnet-5.5",
+      "claude-sonnet-5.5",
+      "claude-opus-5.5",
+    ),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "alltokens_si",
-    icon: "alltokens-si",
+    ...partner("alltokens_si", "alltokens-si"),
   },
   {
-    name: "APIONE",
-    websiteUrl: "https://apione.ai",
-    apiKeyUrl: "https://apione.ai/zh?source=ccswitch",
+    ...namedProvider("APIONE"),
     // 文档 apione.ai/docs/guides/claude-code.md：地址不带 /v1，用 AUTH_TOKEN；
     // Claude 落地页 apione.ai/zh/claude-api 用官方模型名，透传不覆盖
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.apione.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    settingsConfig: claudeSettings("https://api.apione.ai"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "apione",
-    icon: "apione",
+    ...partner("apione"),
   },
   {
-    name: "FastAIToken",
-    websiteUrl: "https://www.fastaitoken.com",
-    apiKeyUrl: "https://www.fastaitoken.com/register?promo=CC-SWITCH&utm=ccs",
+    ...namedProvider("FastAIToken"),
     // Sub2API 网关：Key 绑定分组，Claude Code 用 Claude 或「国模」分组的 Key，
     // 地址填站点根（docs.fastaitoken.com/docs/cc-switch）；Claude 组按官方模型名透传
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.fastaitoken.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    settingsConfig: claudeSettings("https://www.fastaitoken.com"),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "fastaitoken",
-    icon: "fastaitoken",
+    ...partner("fastaitoken"),
   },
   // ===== 非赞助商预设：应用内展示按显示名排序，此处文件顺序不影响展示 =====
   {
     name: "Tu-zi",
     nameKey: "providerForm.presets.tuzi",
-    websiteUrl: "https://api.tu-zi.com",
-    apiKeyUrl: "https://api.tu-zi.com/token",
+    ...providerLinks["Tu-zi"],
     // 兔子文档要求 Claude Code 用 ANTHROPIC_API_KEY（x-api-key）而非 AUTH_TOKEN
     apiKeyField: "ANTHROPIC_API_KEY",
     settingsConfig: {
@@ -1220,22 +832,13 @@ export const providerPresets: ProviderPreset[] = [
     icon: "tuzi",
   },
   {
-    name: "Amux",
-    websiteUrl: "https://amux.ai",
-    apiKeyUrl: "https://amux.ai",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.amux.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("Amux"),
+    settingsConfig: claudeSettings("https://api.amux.ai"),
     category: "aggregator",
     icon: "amux",
   },
   {
-    name: "AtlasCloud",
-    websiteUrl: "https://www.atlascloud.ai/console/coding-plan",
-    apiKeyUrl: "https://www.atlascloud.ai/console/coding-plan",
+    ...namedProvider("AtlasCloud"),
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api.atlascloud.ai",
@@ -1256,9 +859,7 @@ export const providerPresets: ProviderPreset[] = [
     // 要设 CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS。模型市场只有 sonnet-5 /
     // opus-5 两款 Claude、没有 Haiku，后台 Haiku 档改指 sonnet-5。
     // AK 只能调已在模型市场订阅的模型。
-    name: "Soshow",
-    websiteUrl: "https://aimarket.so-show.com",
-    apiKeyUrl: "https://aimarket.so-show.com/workbench/access-key",
+    ...namedProvider("Soshow"),
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://maas.so-show.com",
@@ -1294,16 +895,7 @@ export const providerPresets: ProviderPreset[] = [
   {
     name: "DeepSeek",
     websiteUrl: "https://platform.deepseek.com",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.deepseek.com/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "deepseek-flash[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "deepseek-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "deepseek-flash[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "deepseek-flash[1m]",
-      },
-    },
+    settingsConfig: claudeSettings("https://api.deepseek.com/anthropic", "deepseek-flash[1m]"),
     category: "cn_official",
     // Anthropic 兼容层挂在 /anthropic 子路径；/models 是根上独立端点
     modelsUrl: "https://api.deepseek.com/models",
@@ -1314,8 +906,7 @@ export const providerPresets: ProviderPreset[] = [
     name: "OpenCode Go",
     family: "opencode",
     planKey: "coding",
-    websiteUrl: "https://opencode.ai/go",
-    apiKeyUrl: "https://opencode.ai/go",
+    ...providerLinks["OpenCode Go"],
     partnerPromotionKey: "opencode_go",
     // Go 网关 /v1/messages 只认 x-api-key（Bearer 被静默忽略），
     // 必须用 ANTHROPIC_API_KEY，不能换回 ANTHROPIC_AUTH_TOKEN。
@@ -1371,19 +962,11 @@ export const providerPresets: ProviderPreset[] = [
     family: "tencent",
     planKey: "tokenPlan",
     regionKey: "cn",
-    websiteUrl: "https://cloud.tencent.com/product/tokenhub",
-    apiKeyUrl: "https://console.cloud.tencent.com/tokenhub/tokenplan",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://api.lkeap.cloud.tencent.com/plan/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "tc-code-latest",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "tc-code-latest",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "tc-code-latest",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "tc-code-latest",
-      },
-    },
+    ...providerLinks["Tencent Token Plan"],
+    settingsConfig: claudeSettings(
+      "https://api.lkeap.cloud.tencent.com/plan/anthropic",
+      "tc-code-latest",
+    ),
     category: "cn_official",
     endpointCandidates: ["https://api.lkeap.cloud.tencent.com/plan/anthropic"],
     // /plan/v3/models 真 Key 实测可用（2026-08-31，返回套餐内 19 个模型含
@@ -1403,19 +986,11 @@ export const providerPresets: ProviderPreset[] = [
     family: "tencent",
     planKey: "tokenPlan",
     regionKey: "intl",
-    websiteUrl: "https://www.tencentcloud.com/products/tokenhub",
-    apiKeyUrl: "https://console.tencentcloud.com/tokenhub/tokenplan",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://tokenhub-intl.tencentcloudmaas.com/plan/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "auto",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "auto",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "auto",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "auto",
-      },
-    },
+    ...providerLinks["Tencent Token Plan (Intl)"],
+    settingsConfig: claudeSettings(
+      "https://tokenhub-intl.tencentcloudmaas.com/plan/anthropic",
+      "auto",
+    ),
     category: "cn_official",
     endpointCandidates: [
       "https://tokenhub-intl.tencentcloudmaas.com/plan/anthropic",
@@ -1431,18 +1006,8 @@ export const providerPresets: ProviderPreset[] = [
     family: "tencent",
     planKey: "enterprisePro",
     regionKey: "cn",
-    websiteUrl: "https://cloud.tencent.com/product/tokenhub",
-    apiKeyUrl: "https://console.cloud.tencent.com/tokenhub/tokenplan-e",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://tokenhub.tencentmaas.com/plan/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "auto",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "auto",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "auto",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "auto",
-      },
-    },
+    ...providerLinks["Tencent Token Plan Enterprise Pro"],
+    settingsConfig: claudeSettings("https://tokenhub.tencentmaas.com/plan/anthropic", "auto"),
     category: "cn_official",
     // 广州地域为默认端点；国内站企业套餐另可选新加坡地域（1823/130659、
     // 131173 双地域表：tokenhub-intl.tencentmaas.com，需开通新加坡地域，
@@ -1462,19 +1027,11 @@ export const providerPresets: ProviderPreset[] = [
     family: "tencent",
     planKey: "enterprisePro",
     regionKey: "intl",
-    websiteUrl: "https://www.tencentcloud.com/products/tokenhub",
-    apiKeyUrl: "https://console.tencentcloud.com/tokenhub/tokenplan-e",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://tokenhub-intl.tencentcloudmaas.com/plan/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "auto",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "auto",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "auto",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "auto",
-      },
-    },
+    ...providerLinks["Tencent Token Plan Enterprise Pro (Intl)"],
+    settingsConfig: claudeSettings(
+      "https://tokenhub-intl.tencentcloudmaas.com/plan/anthropic",
+      "auto",
+    ),
     category: "cn_official",
     // 新加坡地域为默认端点；国际站企业套餐另可选广州地域（1300/81489、
     // 81490 双地域表：tokenhub.tencentcloudmaas.com，需开通广州地域，
@@ -1492,18 +1049,8 @@ export const providerPresets: ProviderPreset[] = [
     family: "tencent",
     planKey: "enterpriseLite",
     regionKey: "cn",
-    websiteUrl: "https://cloud.tencent.com/product/tokenhub",
-    apiKeyUrl: "https://console.cloud.tencent.com/tokenhub/tokenplan-e",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://tokenhub.tencentmaas.com/plan/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "auto",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "auto",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "auto",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "auto",
-      },
-    },
+    ...providerLinks["Tencent Token Plan Enterprise Pro"],
+    settingsConfig: claudeSettings("https://tokenhub.tencentmaas.com/plan/anthropic", "auto"),
     category: "cn_official",
     // 广州地域为默认端点；国内站企业套餐另可选新加坡地域（1823/130659、
     // 131173 双地域表：tokenhub-intl.tencentmaas.com，需开通新加坡地域，
@@ -1522,19 +1069,11 @@ export const providerPresets: ProviderPreset[] = [
     family: "tencent",
     planKey: "enterpriseLite",
     regionKey: "intl",
-    websiteUrl: "https://www.tencentcloud.com/products/tokenhub",
-    apiKeyUrl: "https://console.tencentcloud.com/tokenhub/tokenplan-e",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://tokenhub-intl.tencentcloudmaas.com/plan/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "auto",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "auto",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "auto",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "auto",
-      },
-    },
+    ...providerLinks["Tencent Token Plan Enterprise Pro (Intl)"],
+    settingsConfig: claudeSettings(
+      "https://tokenhub-intl.tencentcloudmaas.com/plan/anthropic",
+      "auto",
+    ),
     category: "cn_official",
     // 新加坡地域为默认端点；国际站企业套餐另可选广州地域（1300/81489、
     // 81490 双地域表：tokenhub.tencentcloudmaas.com，需开通广州地域，
@@ -1550,18 +1089,8 @@ export const providerPresets: ProviderPreset[] = [
     name: "Zhipu GLM",
     family: "zhipu",
     regionKey: "cn",
-    websiteUrl: "https://open.bigmodel.cn",
-    apiKeyUrl: "https://www.bigmodel.cn/claude-code",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://open.bigmodel.cn/api/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "glm-5.3[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "glm-5.3[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "glm-5.3[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "glm-5.3[1m]",
-      },
-    },
+    ...providerLinks["Zhipu GLM"],
+    settingsConfig: claudeSettings("https://open.bigmodel.cn/api/anthropic", "glm-5.3[1m]"),
     category: "cn_official",
     icon: "zhipu",
     iconColor: "#0F62FE",
@@ -1570,18 +1099,8 @@ export const providerPresets: ProviderPreset[] = [
     name: "Zhipu GLM en",
     family: "zhipu",
     regionKey: "intl",
-    websiteUrl: "https://z.ai",
-    apiKeyUrl: "https://z.ai/subscribe",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.z.ai/api/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "glm-5.3[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "glm-5.3[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "glm-5.3[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "glm-5.3[1m]",
-      },
-    },
+    ...providerLinks["Zhipu GLM en"],
+    settingsConfig: claudeSettings("https://api.z.ai/api/anthropic", "glm-5.3[1m]"),
     category: "cn_official",
     icon: "zhipu",
     iconColor: "#0F62FE",
@@ -1590,19 +1109,11 @@ export const providerPresets: ProviderPreset[] = [
     name: "Baidu Qianfan Coding Plan",
     family: "baidu-qianfan",
     planKey: "codingPlan",
-    websiteUrl: "https://cloud.baidu.com/product/qianfan_modelbuilder",
-    apiKeyUrl:
-      "https://console.bce.baidu.com/qianfan/ais/console/applicationConsole/application",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://qianfan.baidubce.com/anthropic/coding",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "qianfan-code-latest",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "qianfan-code-latest",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "qianfan-code-latest",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "qianfan-code-latest",
-      },
-    },
+    ...providerLinks["Baidu Qianfan"],
+    settingsConfig: claudeSettings(
+      "https://qianfan.baidubce.com/anthropic/coding",
+      "qianfan-code-latest",
+    ),
     category: "cn_official",
     endpointCandidates: ["https://qianfan.baidubce.com/anthropic/coding"],
     icon: "baidu",
@@ -1616,19 +1127,11 @@ export const providerPresets: ProviderPreset[] = [
     name: "Baidu Qianfan Token Plan",
     family: "baidu-qianfan",
     planKey: "tokenPlan",
-    websiteUrl: "https://cloud.baidu.com/product/codingplan.html",
-    apiKeyUrl: "https://console.bce.baidu.com/qianfan/resource/token-plan",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://qianfan.baidubce.com/anthropic/tokenplan/personal",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "deepseek-v4-flash[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "deepseek-v4-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "deepseek-v4-flash[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "deepseek-v4-flash[1m]",
-      },
-    },
+    ...providerLinks["Baidu Qianfan Token Plan"],
+    settingsConfig: claudeSettings(
+      "https://qianfan.baidubce.com/anthropic/tokenplan/personal",
+      "deepseek-v4-flash[1m]",
+    ),
     category: "cn_official",
     endpointCandidates: [
       "https://qianfan.baidubce.com/anthropic/tokenplan/personal",
@@ -1649,16 +1152,10 @@ export const providerPresets: ProviderPreset[] = [
     family: "astron",
     planKey: "payg",
     websiteUrl: "https://maas.xfyun.cn",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://maas-api.cn-huabei-1.xf-yun.com/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "spark-x2.6",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "spark-x2.6",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "spark-x2.6",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "spark-x2.6",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://maas-api.cn-huabei-1.xf-yun.com/anthropic",
+      "spark-x2.6",
+    ),
     category: "cn_official",
     endpointCandidates: ["https://maas-api.cn-huabei-1.xf-yun.com/anthropic"],
     icon: "astron",
@@ -1696,9 +1193,7 @@ export const providerPresets: ProviderPreset[] = [
     name: "千问AI平台",
     family: "qianwen",
     planKey: "payg",
-    websiteUrl: "https://platform.qianwenai.com/?utm_content=g_20000002971",
-    apiKeyUrl:
-      "https://platform.qianwenai.com/home/api-keys?utm_content=g_20000002972",
+    ...providerLinks["千问AI平台"],
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://maas.qianwenaiapi.com/apps/anthropic",
@@ -1726,13 +1221,7 @@ export const providerPresets: ProviderPreset[] = [
     family: "qianwen",
     planKey: "codingPlan",
     websiteUrl: "https://bailian.console.aliyun.com",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://coding.dashscope.aliyuncs.com/apps/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    settingsConfig: claudeSettings("https://coding.dashscope.aliyuncs.com/apps/anthropic"),
     category: "cn_official",
     icon: "qianwenai",
     iconColor: "#624AFF",
@@ -1741,10 +1230,7 @@ export const providerPresets: ProviderPreset[] = [
     name: "千问AI平台 Token Plan",
     family: "qianwen",
     planKey: "tokenPlan",
-    websiteUrl:
-      "https://platform.qianwenai.com/pricing/token-plan?utm_content=g_20000002977",
-    apiKeyUrl:
-      "https://platform.qianwenai.com/home/api-keys?utm_content=g_20000002978",
+    ...providerLinks["千问AI平台 Token Plan"],
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL:
@@ -1775,19 +1261,13 @@ export const providerPresets: ProviderPreset[] = [
     name: "QwenCloud",
     family: "qwencloud",
     planKey: "payg",
-    websiteUrl: "https://home.qwencloud.com/?utm_content=g_20000002974",
-    apiKeyUrl: "https://home.qwencloud.com/api-keys?utm_content=g_20000002975",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://ap-southeast-1.maas.qwencloudapi.com/apps/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "qwen3.8-max[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "qwen3.8-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "qwen3.7-plus[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "qwen3.8-max[1m]",
-      },
-    },
+    ...providerLinks["QwenCloud"],
+    settingsConfig: claudeSettings(
+      "https://ap-southeast-1.maas.qwencloudapi.com/apps/anthropic",
+      "qwen3.8-max[1m]",
+      "qwen3.8-flash[1m]",
+      "qwen3.7-plus[1m]",
+    ),
     category: "cn_official",
     endpointCandidates: [
       "https://ap-southeast-1.maas.qwencloudapi.com/apps/anthropic",
@@ -1800,19 +1280,11 @@ export const providerPresets: ProviderPreset[] = [
     name: "QwenCloud For Coding",
     family: "qwencloud",
     planKey: "coding",
-    websiteUrl: "https://www.qwencloud.com",
-    apiKeyUrl: "https://home.qwencloud.com/api-keys",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://coding-intl.dashscope.aliyuncs.com/apps/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "qwen3.7-plus[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "qwen3.7-plus[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "qwen3.7-plus[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "qwen3.7-plus[1m]",
-      },
-    },
+    ...providerLinks["QwenCloud For Coding"],
+    settingsConfig: claudeSettings(
+      "https://coding-intl.dashscope.aliyuncs.com/apps/anthropic",
+      "qwen3.7-plus[1m]",
+    ),
     category: "cn_official",
     icon: "qwencloud",
     iconColor: "#6336E7",
@@ -1821,9 +1293,7 @@ export const providerPresets: ProviderPreset[] = [
     name: "QwenCloud Token Plan",
     family: "qwencloud",
     planKey: "tokenPlan",
-    websiteUrl:
-      "https://www.qwencloud.com/pricing/token-plan?utm_content=g_20000002980",
-    apiKeyUrl: "https://home.qwencloud.com/api-keys?utm_content=g_20000002981",
+    ...providerLinks["QwenCloud Token Plan"],
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL:
@@ -1850,18 +1320,8 @@ export const providerPresets: ProviderPreset[] = [
     name: "StepFun",
     family: "stepfun",
     regionKey: "cn",
-    websiteUrl: "https://platform.stepfun.com/step-plan",
-    apiKeyUrl: "https://platform.stepfun.com/interface-key",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.stepfun.com/step_plan",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "step-5-preview",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "step-5-preview",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "step-5-preview",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "step-5-preview",
-      },
-    },
+    ...providerLinks["StepFun"],
+    settingsConfig: claudeSettings("https://api.stepfun.com/step_plan", "step-5-preview"),
     category: "cn_official",
     endpointCandidates: ["https://api.stepfun.com/step_plan"],
     icon: "stepfun",
@@ -1871,18 +1331,8 @@ export const providerPresets: ProviderPreset[] = [
     name: "StepFun en",
     family: "stepfun",
     regionKey: "intl",
-    websiteUrl: "https://platform.stepfun.ai/step-plan",
-    apiKeyUrl: "https://platform.stepfun.ai/interface-key",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.stepfun.ai/step_plan",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "step-3.5-flash-2603",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "step-3.5-flash-2603",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "step-3.5-flash-2603",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "step-3.5-flash-2603",
-      },
-    },
+    ...providerLinks["StepFun en"],
+    settingsConfig: claudeSettings("https://api.stepfun.ai/step_plan", "step-3.5-flash-2603"),
     category: "cn_official",
     endpointCandidates: ["https://api.stepfun.ai/step_plan"],
     icon: "stepfun",
@@ -1891,16 +1341,7 @@ export const providerPresets: ProviderPreset[] = [
   {
     name: "ModelScope",
     websiteUrl: "https://modelscope.cn",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api-inference.modelscope.cn",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "ZhipuAI/GLM-5.2[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "ZhipuAI/GLM-5.2[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "ZhipuAI/GLM-5.2[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "ZhipuAI/GLM-5.2[1m]",
-      },
-    },
+    settingsConfig: claudeSettings("https://api-inference.modelscope.cn", "ZhipuAI/GLM-5.2[1m]"),
     category: "aggregator",
     icon: "modelscope",
     iconColor: "#624AFF",
@@ -1909,20 +1350,11 @@ export const providerPresets: ProviderPreset[] = [
     name: "StreamLake",
     family: "streamlake",
     regionKey: "cn",
-    websiteUrl: "https://www.streamlake.com",
-    apiKeyUrl:
-      "https://console.streamlake.com/console/wanqing/api-key?channel=ccswitch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://wanqing.streamlakeapi.com/api/gateway/v1/endpoints/kat-coder-pro-v2.5/claude-code-proxy",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "kat-coder-pro-v2.5",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "kat-coder-pro-v2.5",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "kat-coder-pro-v2.5",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "kat-coder-pro-v2.5",
-      },
-    },
+    ...providerLinks["StreamLake"],
+    settingsConfig: claudeSettings(
+      "https://wanqing.streamlakeapi.com/api/gateway/v1/endpoints/kat-coder-pro-v2.5/claude-code-proxy",
+      "kat-coder-pro-v2.5",
+    ),
     category: "cn_official",
     icon: "streamlake",
   },
@@ -1930,26 +1362,16 @@ export const providerPresets: ProviderPreset[] = [
     name: "StreamLake en",
     family: "streamlake",
     regionKey: "intl",
-    websiteUrl: "https://console.streamlake.ai",
-    apiKeyUrl: "https://console.streamlake.ai/console/api-key?channel=ccswitch",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL:
-          "https://vanchin.streamlake.ai/api/gateway/v1/endpoints/kat-coder-pro-v2.5/claude-code-proxy",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "kat-coder-pro-v2.5",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "kat-coder-pro-v2.5",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "kat-coder-pro-v2.5",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "kat-coder-pro-v2.5",
-      },
-    },
+    ...providerLinks["StreamLake en"],
+    settingsConfig: claudeSettings(
+      "https://vanchin.streamlake.ai/api/gateway/v1/endpoints/kat-coder-pro-v2.5/claude-code-proxy",
+      "kat-coder-pro-v2.5",
+    ),
     category: "cn_official",
     icon: "streamlake",
   },
   {
-    name: "Longcat",
-    websiteUrl: "https://longcat.chat/platform",
-    apiKeyUrl: "https://longcat.chat/platform/api_keys",
+    ...namedProvider("Longcat"),
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api.longcat.chat/anthropic",
@@ -1967,10 +1389,7 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#29E154",
   },
   {
-    name: "TeleAI",
-    websiteUrl: "https://www.teleai.com.cn",
-    apiKeyUrl:
-      "https://console.teleai.com.cn/model-service-web/system-management/api-key",
+    ...namedProvider("TeleAI"),
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api-maas.teleai.com.cn",
@@ -1989,8 +1408,7 @@ export const providerPresets: ProviderPreset[] = [
     name: "MiniMax",
     family: "minimax",
     regionKey: "cn",
-    websiteUrl: "https://platform.minimax.cn",
-    apiKeyUrl: "https://platform.minimax.cn/subscribe/token-plan",
+    ...providerLinks["MiniMax"],
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api.minimax.cn/anthropic",
@@ -2015,8 +1433,7 @@ export const providerPresets: ProviderPreset[] = [
     name: "MiniMax en",
     family: "minimax",
     regionKey: "intl",
-    websiteUrl: "https://platform.minimax.io",
-    apiKeyUrl: "https://platform.minimax.io/subscribe/coding-plan",
+    ...providerLinks["MiniMax en"],
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api.minimax.io/anthropic",
@@ -2038,26 +1455,13 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#FF6B6B",
   },
   {
-    name: "BaiLing",
-    websiteUrl: "https://developer.ant-ling.com/zh-CN/docs/",
-    apiKeyUrl: "https://chat.ant-ling.com/open",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.ant-ling.com/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "Ling-2.6-1T",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "Ling-2.6-1T",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "Ling-2.6-1T",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "Ling-2.6-1T",
-      },
-    },
+    ...namedProvider("BaiLing"),
+    settingsConfig: claudeSettings("https://api.ant-ling.com/anthropic", "Ling-2.6-1T"),
     category: "cn_official",
     icon: "bailing",
   },
   {
-    name: "AiHubMix",
-    websiteUrl: "https://aihubmix.com",
-    apiKeyUrl: "https://aihubmix.com",
+    ...namedProvider("AiHubMix"),
     // 说明：该供应商使用 ANTHROPIC_API_KEY（而非 ANTHROPIC_AUTH_TOKEN）
     apiKeyField: "ANTHROPIC_API_KEY",
     settingsConfig: {
@@ -2073,19 +1477,14 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#006FFB",
   },
   {
-    name: "CherryIN",
-    websiteUrl: "https://open.cherryin.ai",
-    apiKeyUrl: "https://open.cherryin.ai/console/token",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://open.cherryin.net",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "anthropic/claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "anthropic/claude-haiku-5.5",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "anthropic/claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "anthropic/claude-opus-5.5",
-      },
-    },
+    ...namedProvider("CherryIN"),
+    settingsConfig: claudeSettings(
+      "https://open.cherryin.net",
+      "anthropic/claude-sonnet-5.5",
+      "anthropic/claude-haiku-5.5",
+      "anthropic/claude-sonnet-5.5",
+      "anthropic/claude-opus-5.5",
+    ),
     category: "aggregator",
     endpointCandidates: ["https://open.cherryin.net"],
     icon: "cherryin",
@@ -2094,19 +1493,12 @@ export const providerPresets: ProviderPreset[] = [
     name: "RelaxyCode",
     websiteUrl: "https://www.relaxycode.com",
     apiKeyUrl: "https://www.relaxycode.com/register",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.relaxycode.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    settingsConfig: claudeSettings("https://www.relaxycode.com"),
     category: "third_party",
     icon: "relaxcode",
   },
   {
-    name: "E-FlowCode",
-    websiteUrl: "https://e-flowcode.cc",
-    apiKeyUrl: "https://e-flowcode.cc",
+    ...namedProvider("E-FlowCode"),
     settingsConfig: {
       env: {
         ANTHROPIC_AUTH_TOKEN: "",
@@ -2120,27 +1512,20 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "OpenRouter",
-    websiteUrl: "https://openrouter.ai",
-    apiKeyUrl: "https://openrouter.ai/keys",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://openrouter.ai/api",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "anthropic/claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "anthropic/claude-haiku-5.5",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "anthropic/claude-sonnet-5.5",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "anthropic/claude-opus-5.5",
-      },
-    },
+    ...namedProvider("OpenRouter"),
+    settingsConfig: claudeSettings(
+      "https://openrouter.ai/api",
+      "anthropic/claude-sonnet-5.5",
+      "anthropic/claude-haiku-5.5",
+      "anthropic/claude-sonnet-5.5",
+      "anthropic/claude-opus-5.5",
+    ),
     category: "aggregator",
     icon: "openrouter",
     iconColor: "#6566F1",
   },
   {
-    name: "TheRouter",
-    websiteUrl: "https://therouter.ai",
-    apiKeyUrl: "https://dashboard.therouter.ai",
+    ...namedProvider("TheRouter"),
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api.therouter.ai",
@@ -2157,9 +1542,7 @@ export const providerPresets: ProviderPreset[] = [
     icon: "therouter",
   },
   {
-    name: "Baseten",
-    websiteUrl: "https://www.baseten.co",
-    apiKeyUrl: "https://app.baseten.co/settings/api_keys",
+    ...namedProvider("Baseten"),
     // Anthropic Messages 端点 /v1/messages（docs.baseten.co/development/
     // model-apis/overview，2026-10-14 核对）官方标注 beta，生产推荐 Chat
     // Completions；冒烟不过就改 apiFormat: "openai_chat"，地址不变。鉴权只认
@@ -2167,34 +1550,24 @@ export const providerPresets: ProviderPreset[] = [
     // 默认的 AUTH_TOKEN 正好发 Bearer。模型 ID 是固定版本、无 latest 别名；
     // haiku 用小模型 GLM-5.3-Flash（-Fast 是同权重独享算力的高价版）。
     // 根路径 + /v1/models 即模型列表（无 Key 401），不覆写 modelsUrl
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://inference.baseten.co",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "zai-org/GLM-5.3[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "zai-org/GLM-5.3-Flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "zai-org/GLM-5.3[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "moonshotai/Kimi-K3[1m]",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://inference.baseten.co",
+      "zai-org/GLM-5.3[1m]",
+      "zai-org/GLM-5.3-Flash[1m]",
+      "zai-org/GLM-5.3[1m]",
+      "moonshotai/Kimi-K3[1m]",
+    ),
     category: "aggregator",
     icon: "baseten",
     endpointCandidates: ["https://inference.baseten.co"],
   },
   {
-    name: "Novita AI",
-    websiteUrl: "https://novita.ai",
-    apiKeyUrl: "https://novita.ai",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.novita.ai/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "zai-org/glm-5.3",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "zai-org/glm-5.3-flash",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "zai-org/glm-5.3",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "zai-org/glm-5.3",
-      },
-    },
+    ...namedProvider("Novita AI"),
+    settingsConfig: claudeSettings(
+      "https://api.novita.ai/anthropic",
+      "zai-org/glm-5.3",
+      "zai-org/glm-5.3-flash",
+    ),
     category: "aggregator",
     endpointCandidates: ["https://api.novita.ai/anthropic"],
     // Anthropic 兼容层在 /anthropic 子路径，OpenAI 侧却在 /openai/v1；剥后缀
@@ -2204,9 +1577,7 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "Ollama Cloud",
-    websiteUrl: "https://ollama.com",
-    apiKeyUrl: "https://ollama.com/settings/keys",
+    ...namedProvider("Ollama Cloud"),
     // 官方 Claude Code 直连文档（docs.ollama.com/integrations/claude-code，
     // 2026-10-14 核对）：base 为 https://ollama.com、Key 填 AUTH_TOKEN、
     // ANTHROPIC_API_KEY 置空。云端只认 Authorization: Bearer，不认单独的
@@ -2394,9 +1765,7 @@ export const providerPresets: ProviderPreset[] = [
     icon: "meta",
   },
   {
-    name: "DeepInfra",
-    websiteUrl: "https://deepinfra.com",
-    apiKeyUrl: "https://deepinfra.com/dash/api_keys",
+    ...namedProvider("DeepInfra"),
     // 官方 Claude Code 接入文档（docs.deepinfra.com/integrations/anthropic.md，
     // 2026-10-14 核对）：base 为 /anthropic、不带 /v1，Bearer 与 x-api-key 都
     // 收，默认的 AUTH_TOKEN 即可。档位与 ANTHROPIC_MODEL 照抄官方表：opus
@@ -2405,27 +1774,17 @@ export const providerPresets: ProviderPreset[] = [
     // 的 V4 Pro/Flash 是已被取代的早期预览，不用。官方另写的 fable、子代理与
     // 最大输出变量照仓库惯例不加。/anthropic/v1/models 404，通用候选剥掉
     // /anthropic 后的 /v1/models 公开可读，不覆写 modelsUrl
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.deepinfra.com/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "deepseek-ai/DeepSeek-V4.1-Flash-1017[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "inclusionAI/Ling-3.0-flash",
-        ANTHROPIC_DEFAULT_SONNET_MODEL:
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL:
-          "deepseek-ai/DeepSeek-V4.1-Flash-1017[1m]",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://api.deepinfra.com/anthropic",
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017[1m]",
+      "inclusionAI/Ling-3.0-flash",
+    ),
     category: "aggregator",
     icon: "deepinfra",
     endpointCandidates: ["https://api.deepinfra.com/anthropic"],
   },
   {
-    name: "Vercel AI Gateway",
-    websiteUrl: "https://vercel.com/ai-gateway",
-    apiKeyUrl:
-      "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys",
+    ...namedProvider("Vercel AI Gateway"),
     // 官方 Claude Code 接入文档（vercel.com/docs/ai-gateway/coding-agents/
     // claude-code，2026-10-14 核对）：base 为 /claude-code、不带 /v1（SDK 自拼
     // /v1/messages，再加即 404），Key 放 AUTH_TOKEN 发 Bearer，并要求把
@@ -2451,9 +1810,7 @@ export const providerPresets: ProviderPreset[] = [
     icon: "vercel",
   },
   {
-    name: "Nebius Token Factory",
-    websiteUrl: "https://nebius.com/token-factory",
-    apiKeyUrl: "https://tokenfactory.nebius.com/project/api-keys",
+    ...namedProvider("Nebius Token Factory"),
     // 原 Nebius AI Studio。官方 OpenAPI（api.tokenfactory.nebius.com/
     // openapi.json，2026-10-14 核对）只有 /v1/chat/completions、/v1/responses
     // 等 OpenAI 路径，鉴权只声明 HTTPBearer；POST /v1/messages 实测 404，没有
@@ -2462,25 +1819,18 @@ export const providerPresets: ProviderPreset[] = [
     // tokenfactory.nebius.com/api/public/models_info 同日快照，用固定版本 ID：
     // 主力 GLM-5.3、haiku 档 GLM-5.3-Flash（均 1024000 窗口）。通用候选的
     // /v1/models 存在（无 Key 401），不覆写 modelsUrl
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.tokenfactory.nebius.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "zai-org/GLM-5.3[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "zai-org/GLM-5.3-Flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "zai-org/GLM-5.3[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "zai-org/GLM-5.3[1m]",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://api.tokenfactory.nebius.com",
+      "zai-org/GLM-5.3[1m]",
+      "zai-org/GLM-5.3-Flash[1m]",
+    ),
     category: "aggregator",
     icon: "nebius",
     apiFormat: "openai_chat",
     endpointCandidates: ["https://api.tokenfactory.nebius.com"],
   },
   {
-    name: "ClinePass",
-    websiteUrl: "https://docs.cline.bot/getting-started/clinepass",
-    apiKeyUrl: "https://app.cline.bot",
+    ...namedProvider("ClinePass"),
     // Cline 官方订阅（$9.99/月，开源权重模型）。官方文档
     // docs.cline.bot/getting-started/clinepass 只给 OpenAI Chat 端点
     // https://api.cline.bot/api/v1/chat/completions（Bearer），没有 Anthropic
@@ -2490,25 +1840,18 @@ export const providerPresets: ProviderPreset[] = [
     // recommended-models 的 clinePass 段：默认用最新的 Kimi K3.1 Pro，haiku 档
     // GLM-5.3 Flash，窗口按 models.dev 均为 1M。/api/v1/models 不列 cline-pass
     // 模型，拉取到的都是按量计费模型，勿据此换模型
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.cline.bot/api/v1",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "cline-pass/kimi-k3.1-pro[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "cline-pass/glm-5.3-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "cline-pass/kimi-k3.1-pro[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "cline-pass/kimi-k3.1-pro[1m]",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://api.cline.bot/api/v1",
+      "cline-pass/kimi-k3.1-pro[1m]",
+      "cline-pass/glm-5.3-flash[1m]",
+    ),
     category: "third_party",
     icon: "cline",
     apiFormat: "openai_chat",
     endpointCandidates: ["https://api.cline.bot/api/v1"],
   },
   {
-    name: "Groq",
-    websiteUrl: "https://groq.com",
-    apiKeyUrl: "https://console.groq.com/keys",
+    ...namedProvider("Groq"),
     // OpenAI 兼容 base 为 https://api.groq.com/openai/v1（console.groq.com/
     // docs/openai，2026-10-14 核对），Bearer 鉴权。/anthropic/v1/models 已在线
     // 但 POST /anthropic/v1/messages 实测 404，官方文档与 changelog 均未提
@@ -2537,9 +1880,7 @@ export const providerPresets: ProviderPreset[] = [
     endpointCandidates: ["https://api.groq.com/openai/v1"],
   },
   {
-    name: "SambaNova",
-    websiteUrl: "https://sambanova.ai",
-    apiKeyUrl: "https://cloud.sambanova.ai/apis",
+    ...namedProvider("SambaNova"),
     // 官方 Claude Code 接入文档 Option A 直连（docs.sambanova.ai/docs/en/
     // integrations/claude-code，2026-10-14 核对）：base 为 https://api.sambanova.ai、
     // 不带 /v1（文档排错表写明带 /v1 会 404；实测 /v1/v1/messages 404、
@@ -2553,24 +1894,13 @@ export const providerPresets: ProviderPreset[] = [
     // enabled/adaptive 返回 400，与官方文档说可直连矛盾，未经真 Key 实测。
     // DeepSeek-V3.1 最大输出仅 7168，低于 Claude Code 默认 max_tokens，不用。
     // /v1/models 公开可读，默认探测即可，不写 modelsUrl
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.sambanova.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "MiniMax-M3[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "MiniMax-M3[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "MiniMax-M3[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "MiniMax-M3[1m]",
-      },
-    },
+    settingsConfig: claudeSettings("https://api.sambanova.ai", "MiniMax-M3[1m]"),
     category: "cloud_provider",
     icon: "sambanova",
     endpointCandidates: ["https://api.sambanova.ai"],
   },
   {
-    name: "DigitalOcean",
-    websiteUrl: "https://www.digitalocean.com/products/ai-platform",
-    apiKeyUrl: "https://cloud.digitalocean.com/model-studio/manage-keys",
+    ...namedProvider("DigitalOcean"),
     // 原 Gradient，现名 DigitalOcean AI Platform，推理服务文档里叫 Inference。
     // 官方 Coding Agents 文档（docs.digitalocean.com/products/inference/how-to/
     // use-with-coding-agents，2026-10-14 核对）：base 为 https://inference.do-ai.run、
@@ -2597,10 +1927,7 @@ export const providerPresets: ProviderPreset[] = [
     endpointCandidates: ["https://inference.do-ai.run"],
   },
   {
-    name: "Hugging Face",
-    websiteUrl: "https://huggingface.co/inference/models",
-    apiKeyUrl:
-      "https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained",
+    ...namedProvider("Hugging Face"),
     // Inference Providers 路由。官方 Claude Code 接入文档（huggingface.co/docs/
     // inference-providers/integrations/claude-code，2026-10-14 核对）：base 为
     // https://router.huggingface.co、不带 /v1（实测 GET /v1/messages 与
@@ -2674,9 +2001,7 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#0078D4",
   },
   {
-    name: "Fireworks AI",
-    websiteUrl: "https://fireworks.ai",
-    apiKeyUrl: "https://app.fireworks.ai/settings/users/api-keys",
+    ...namedProvider("Fireworks AI"),
     // 官方 Anthropic 兼容文档（docs.fireworks.ai/tools-sdks/
     // anthropic-compatibility，2026-10-14 核对）：base 为
     // https://api.fireworks.ai/inference、不带 /v1（实测 /inference/v1/messages
@@ -2692,17 +2017,13 @@ export const providerPresets: ProviderPreset[] = [
     // count_tokens 实测 404，max_tokens 必填。仅美国节点 us.api.fireworks.ai
     // 标准档贵约 50%（docs.fireworks.ai/serverless/pricing），不放进候选。
     // /inference/v1/models 无 Key 401、路径存在，默认探测即可，不写 modelsUrl
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.fireworks.ai/inference",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "accounts/fireworks/models/glm-5p3[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL:
-          "accounts/fireworks/models/deepseek-v4p1-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "accounts/fireworks/models/glm-5p3[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "accounts/fireworks/models/kimi-k3[1m]",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://api.fireworks.ai/inference",
+      "accounts/fireworks/models/glm-5p3[1m]",
+      "accounts/fireworks/models/deepseek-v4p1-flash[1m]",
+      "accounts/fireworks/models/glm-5p3[1m]",
+      "accounts/fireworks/models/kimi-k3[1m]",
+    ),
     category: "cloud_provider",
     icon: "fireworks",
     endpointCandidates: ["https://api.fireworks.ai/inference"],
@@ -2729,16 +2050,11 @@ export const providerPresets: ProviderPreset[] = [
     // 未写；推理时流式 delta.content 先是 thinking/text 分块数组，转换层只认
     // 字符串，正文可能丢。/v1/models 无 Key 401，默认探测即可，不写 modelsUrl。
     // 以上风险未经真 Key 冒烟，2026-11-06 起照常展示（不再隐藏）
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.mistral.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "mistral-large-4[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "mistral-small-2603",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "mistral-large-4[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "mistral-large-4[1m]",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://api.mistral.ai",
+      "mistral-large-4[1m]",
+      "mistral-small-2603",
+    ),
     category: "cn_official",
     apiFormat: "openai_chat",
     endpointCandidates: ["https://api.mistral.ai"],
@@ -2871,9 +2187,7 @@ export const providerPresets: ProviderPreset[] = [
   {
     // OpenAI 平台 API Key（按量计费，和上面 ChatGPT 登录的「Codex」卡是两套额度），
     // 经路由转成 Responses 发往 /v1/responses。
-    name: "OpenAI API",
-    websiteUrl: "https://platform.openai.com",
-    apiKeyUrl: "https://platform.openai.com/api-keys",
+    ...namedProvider("OpenAI API"),
     settingsConfig: {
       env: {
         ANTHROPIC_BASE_URL: "https://api.openai.com",
@@ -2895,38 +2209,21 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#00A67E",
   },
   {
-    name: "Nvidia",
-    websiteUrl: "https://build.nvidia.com",
-    apiKeyUrl: "https://build.nvidia.com/settings/api-keys",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://integrate.api.nvidia.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "moonshotai/kimi-k2.6",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "moonshotai/kimi-k2.6",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "moonshotai/kimi-k2.6",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "moonshotai/kimi-k2.6",
-      },
-    },
+    ...namedProvider("Nvidia"),
+    settingsConfig: claudeSettings("https://integrate.api.nvidia.com", "moonshotai/kimi-k2.6"),
     category: "aggregator",
     apiFormat: "openai_chat",
     icon: "nvidia",
     iconColor: "#000000",
   },
   {
-    name: "PIPELLM",
-    websiteUrl: "https://code.pipellm.ai",
-    apiKeyUrl: "https://code.pipellm.ai/login?ref=uvw650za",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://cc-api.pipellm.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "claude-opus-5-5",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "claude-haiku-5-5",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "claude-sonnet-5-5",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "claude-opus-5-5",
-      },
-    },
+    ...namedProvider("PIPELLM"),
+    settingsConfig: claudeSettings(
+      "https://cc-api.pipellm.ai",
+      "claude-opus-5-5",
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5",
+    ),
     category: "aggregator",
     icon: "pipellm",
   },
@@ -2934,18 +2231,8 @@ export const providerPresets: ProviderPreset[] = [
     name: "Xiaomi MiMo",
     family: "xiaomi-mimo",
     planKey: "payg",
-    websiteUrl: "https://platform.xiaomimimo.com",
-    apiKeyUrl: "https://platform.xiaomimimo.com/#/console/api-keys",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.xiaomimimo.com/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "mimo-v2.6-pro[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "mimo-v2.6-pro[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "mimo-v2.6-pro[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "mimo-v2.6-pro[1m]",
-      },
-    },
+    ...providerLinks["Xiaomi MiMo"],
+    settingsConfig: claudeSettings("https://api.xiaomimimo.com/anthropic", "mimo-v2.6-pro[1m]"),
     category: "cn_official",
     icon: "xiaomimimo",
     iconColor: "#000000",
@@ -2954,18 +2241,11 @@ export const providerPresets: ProviderPreset[] = [
     name: "Xiaomi MiMo Token Plan (China)",
     family: "xiaomi-mimo",
     planKey: "tokenPlan",
-    websiteUrl: "https://platform.xiaomimimo.com/#/token-plan",
-    apiKeyUrl: "https://platform.xiaomimimo.com/#/console/plan-manage",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://token-plan-cn.xiaomimimo.com/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "mimo-v2.6-pro[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "mimo-v2.6-pro[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "mimo-v2.6-pro[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "mimo-v2.6-pro[1m]",
-      },
-    },
+    ...providerLinks["Xiaomi MiMo Token Plan (China)"],
+    settingsConfig: claudeSettings(
+      "https://token-plan-cn.xiaomimimo.com/anthropic",
+      "mimo-v2.6-pro[1m]",
+    ),
     category: "cn_official",
     icon: "xiaomimimo",
     iconColor: "#000000",
@@ -3043,19 +2323,8 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#FF9900",
   },
   {
-    name: "JieKou AI",
-    websiteUrl: "https://jiekou.ai/#model-library",
-    apiKeyUrl: "https://jiekou.ai/settings/key-management",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.jiekou.ai/anthropic",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "claude-fable-5-1",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "claude-fable-5-1",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "claude-fable-5-1",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "claude-fable-5-1",
-      },
-    },
+    ...namedProvider("JieKou AI"),
+    settingsConfig: claudeSettings("https://api.jiekou.ai/anthropic", "claude-fable-5-1"),
     category: "aggregator",
     endpointCandidates: ["https://api.jiekou.ai/anthropic"],
     // 同 Novita：Anthropic 在 /anthropic、OpenAI 在 /openai/v1，根路径无
@@ -3065,15 +2334,8 @@ export const providerPresets: ProviderPreset[] = [
     iconColor: "#000000",
   },
   {
-    name: "AICodeWith",
-    websiteUrl: "https://aicodewith.ai",
-    apiKeyUrl: "https://aicodewith.ai/login?tab=register",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.aicodewith.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("AICodeWith"),
+    settingsConfig: claudeSettings("https://api.aicodewith.ai"),
     category: "aggregator",
     endpointCandidates: ["https://api.aicodewith.ai"],
     icon: "aicodewith",
@@ -3083,16 +2345,10 @@ export const providerPresets: ProviderPreset[] = [
     name: "Command Code",
     websiteUrl: "https://commandcode.ai",
     apiKeyUrl: "https://commandcode.ai/settings/keys",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.commandcode.ai/provider",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "deepseek/deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "deepseek/deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "deepseek/deepseek-v4.1-flash[1m]",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "deepseek/deepseek-v4.1-flash[1m]",
-      },
-    },
+    settingsConfig: claudeSettings(
+      "https://api.commandcode.ai/provider",
+      "deepseek/deepseek-v4.1-flash[1m]",
+    ),
     category: "third_party",
     apiFormat: "openai_chat",
     endpointCandidates: ["https://api.commandcode.ai/provider"],
@@ -3100,9 +2356,7 @@ export const providerPresets: ProviderPreset[] = [
     icon: "commandcode",
   },
   {
-    name: "模力方舟",
-    websiteUrl: "https://moark.com",
-    apiKeyUrl: "https://moark.com/dashboard/tokens",
+    ...namedProvider("模力方舟"),
     settingsConfig: {
       env: {
         // 官方文档（CC Switch 快速配置）指定 Claude Code 走 Anthropic 原生入口
@@ -3122,14 +2376,8 @@ export const providerPresets: ProviderPreset[] = [
     name: "SoruxGPT",
     family: "soruxgpt",
     planKey: "payg",
-    websiteUrl: "https://ai.soruxgpt.com",
-    apiKeyUrl: "https://ai.soruxgpt.com/console/token",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://ai.soruxgpt.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...providerLinks["SoruxGPT"],
+    settingsConfig: claudeSettings("https://ai.soruxgpt.com"),
     endpointCandidates: [
       "https://ai.soruxgpt.com",
       "https://api-cf.soruxgpt.com",
@@ -3145,12 +2393,7 @@ export const providerPresets: ProviderPreset[] = [
     family: "soruxgpt",
     planKey: "codingPlan",
     websiteUrl: "https://app.soruxgpt.com",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://app.soruxgpt.com/api/cc",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    settingsConfig: claudeSettings("https://app.soruxgpt.com/api/cc"),
     endpointCandidates: [
       "https://app.soruxgpt.com/api/cc",
       "https://center.soruxgpt.com/api/cc",
@@ -3160,57 +2403,30 @@ export const providerPresets: ProviderPreset[] = [
     icon: "soruxgpt",
   },
   {
-    name: "IKunCode",
-    websiteUrl: "https://api.ikuncode.ai",
-    apiKeyUrl: "https://api.ikuncode.ai/console/token",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.ikuncode.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("IKunCode"),
+    settingsConfig: claudeSettings("https://api.ikuncode.ai"),
     endpointCandidates: ["https://api.ikuncode.ai", "https://api.ikuncode.cc"],
     category: "aggregator",
     icon: "ikuncode",
   },
   {
-    name: "RunToken",
-    websiteUrl: "https://www.runtoken.ai",
-    apiKeyUrl: "https://www.runtoken.ai/console/token",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://www.runtoken.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("RunToken"),
+    settingsConfig: claudeSettings("https://www.runtoken.ai"),
     endpointCandidates: ["https://www.runtoken.ai", "https://fast.runtoken.ai"],
     category: "aggregator",
     icon: "runtoken",
   },
   {
-    name: "BotCF",
-    websiteUrl: "https://botcf.com",
-    apiKeyUrl: "https://botcf.com/console/token",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://botcf.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("BotCF"),
+    settingsConfig: claudeSettings("https://botcf.com"),
     category: "aggregator",
     icon: "botcf",
   },
   {
     name: "YYLX",
     nameKey: "providerForm.presets.yylx",
-    websiteUrl: "https://yylx.io",
-    apiKeyUrl: "https://app.yylx.io/keys",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://app.yylx.io",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...providerLinks["YYLX"],
+    settingsConfig: claudeSettings("https://app.yylx.io"),
     endpointCandidates: [
       "https://app.yylx.io",
       "https://global.yylx.io",
@@ -3220,42 +2436,21 @@ export const providerPresets: ProviderPreset[] = [
     icon: "yylx",
   },
   {
-    name: "TokenFlux",
-    websiteUrl: "https://tokenflux.com",
-    apiKeyUrl: "https://tokenflux.com/keys",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://tokenflux.com",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("TokenFlux"),
+    settingsConfig: claudeSettings("https://tokenflux.com"),
     category: "aggregator",
     endpointCandidates: ["https://tokenflux.com", "https://tokenflux.dev"],
     icon: "tokenflux",
   },
   {
-    name: "NekoCode",
-    websiteUrl: "https://nekoapi.ai",
-    apiKeyUrl: "https://nekoapi.ai/token",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://nekoapi.ai",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("NekoCode"),
+    settingsConfig: claudeSettings("https://nekoapi.ai"),
     category: "aggregator",
     icon: "nekocode",
   },
   {
-    name: "AIComing",
-    websiteUrl: "https://aicoming.top",
-    apiKeyUrl: "https://aicoming.top/console#keys",
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://api.aicoming.top",
-        ANTHROPIC_AUTH_TOKEN: "",
-      },
-    },
+    ...namedProvider("AIComing"),
+    settingsConfig: claudeSettings("https://api.aicoming.top"),
     category: "aggregator",
     icon: "aicoming",
   },
@@ -3268,16 +2463,7 @@ export const providerPresets: ProviderPreset[] = [
     // /v1/messages 不保证，所以走 openai_chat；base 不带 /v1，适配器自拼。
     // /v1/models 需 Key（无 Key 返回 invalid_api_key），加 ?type=chat 滤掉
     // embedding / rerank。起步模型 kimi-k3，用户可再按账号拉取更换（#9269）
-    settingsConfig: {
-      env: {
-        ANTHROPIC_BASE_URL: "https://token.moi.matrixorigin.cn",
-        ANTHROPIC_AUTH_TOKEN: "",
-        ANTHROPIC_MODEL: "kimi-k3",
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: "kimi-k3",
-        ANTHROPIC_DEFAULT_SONNET_MODEL: "kimi-k3",
-        ANTHROPIC_DEFAULT_OPUS_MODEL: "kimi-k3",
-      },
-    },
+    settingsConfig: claudeSettings("https://token.moi.matrixorigin.cn", "kimi-k3"),
     modelsUrl: "https://token.moi.matrixorigin.cn/v1/models?type=chat",
     endpointCandidates: ["https://token.moi.matrixorigin.cn"],
     category: "aggregator",

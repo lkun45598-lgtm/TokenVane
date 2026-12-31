@@ -1,4 +1,5 @@
 {
+  "tokenvane": {"analytics": "デバイス横断の使用状況"},
   "app": {
     "title": "CC Switch",
     "description": "Claude Code・Codex・Gemini CLI のためのオールインワンアシスタント"
@@ -4761,6 +4762,7 @@
     },
     "updatedAt": "{{time}}に更新",
     "clickToRefresh": "クリックで再取得",
+    "manualOverview": "利用枠の情報がありません。更新するか、アカウントの状態を確認してください。",
     "manualIdle": "更新をクリックして残量を取得",
     "resetCredits": {
       "label": "リセット",

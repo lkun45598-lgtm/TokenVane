@@ -14,22 +14,8 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { setProviders } from "../msw/state";
 import { createTestQueryClient } from "../utils/testQueryClient";
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    id,
-    value,
-    onChange,
-  }: {
-    id: string;
-    value: string;
-    onChange: (value: string) => void;
-  }) => (
-    <textarea
-      id={id}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).identified,
 }));
 
 const render = (ui: ReactElement) =>

@@ -1,4 +1,4 @@
-import { Suspense, type ComponentType } from "react";
+import { Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -9,6 +9,9 @@ import {
   within,
 } from "@testing-library/react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { VIEW_STORAGE_KEY } from "@/lib/navigation";
+import { useUnsavedChangesTracker } from "@/lib/unsavedChanges";
+import { UsageWorkspaceProvider } from "@/tokenvane/components/usage-workspace-context";
 import { http, HttpResponse } from "msw";
 import { providersApi } from "@/lib/api/providers";
 import {
@@ -115,10 +118,7 @@ vi.mock("@/components/providers/AddProviderDialog", () => ({
     ) : null,
 }));
 
-vi.mock("@/components/providers/EditProviderDialog", async () => {
-  const { useUnsavedChangesTracker } = await vi.importActual<
-    typeof import("@/lib/unsavedChanges")
-  >("@/lib/unsavedChanges");
+vi.mock("@/components/providers/EditProviderDialog", () => {
   // 和真的编辑页一样登记改动（真的由 FullScreenPanel 的 trackUnsavedChanges 负责）
   const Body = ({ provider, onSubmit, onOpenChange }: any) => (
     <div data-testid="edit-provider-dialog" {...useUnsavedChangesTracker()}>
@@ -195,10 +195,7 @@ vi.mock("@/components/mcp/McpPanel", () => ({
     ),
 }));
 
-vi.mock("@/components/mcp/UnifiedMcpPanel", async () => {
-  const { useUnsavedChangesTracker } = await vi.importActual<
-    typeof import("@/lib/unsavedChanges")
-  >("@/lib/unsavedChanges");
+vi.mock("@/components/mcp/UnifiedMcpPanel", () => {
   // 当作一直开着的 MCP 编辑页：输入即登记未保存的修改
   const Body = () => (
     <div data-testid="mcp-editor" {...useUnsavedChangesTracker()}>
@@ -209,6 +206,16 @@ vi.mock("@/components/mcp/UnifiedMcpPanel", async () => {
 });
 
 /** 侧栏里的应用行（v7 侧栏取代了原来页头的应用切换器） */
+async function switchClient(name: string) {
+  const nav = within(document.querySelector("nav")!);
+  const active = nav.queryByRole("button", { name, hidden: true });
+  if (active) return fireEvent.click(active);
+  const picker = nav.getByRole("combobox", { hidden: true });
+  fireEvent.keyDown(picker, { key: "ArrowDown" });
+  const option = await screen.findByRole("option", { name, hidden: true });
+  fireEvent.keyDown(option, { key: "Enter" });
+}
+
 const sidebarApp = (name: string) =>
   // 首次启动提示是模态对话框，会把侧栏标成 aria-hidden，所以带上 hidden
   within(document.querySelector("nav") as HTMLElement).getByRole("button", {
@@ -216,12 +223,22 @@ const sidebarApp = (name: string) =>
     hidden: true,
   });
 
-const renderApp = (AppComponent: ComponentType) => {
+// Resolve module transforms before timing interactions. React still mounts
+// each lazy panel only after the corresponding navigation action.
+const { default: App } = await import("@/App");
+await Promise.all([
+  import("@/components/openclaw/EnvPanel"),
+  import("@/components/hermes/HermesMemoryPanel"),
+]);
+
+const renderApp = () => {
   const client = new QueryClient();
   const result = render(
     <QueryClientProvider client={client}>
       <Suspense fallback={<div data-testid="loading">loading</div>}>
-        <AppComponent />
+        <UsageWorkspaceProvider>
+          <App />
+        </UsageWorkspaceProvider>
       </Suspense>
     </QueryClientProvider>,
   );
@@ -246,13 +263,12 @@ describe("App integration with MSW", () => {
     };
     windowMocks.onResized.mockImplementation(listen);
     windowMocks.onScaleChanged.mockImplementation(listen);
-    localStorage.removeItem("cc-switch-last-view");
+    localStorage.setItem(VIEW_STORAGE_KEY, "providers");
     localStorage.removeItem("cc-switch-last-app");
   });
 
   it("covers basic provider flows via real hooks", async () => {
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -260,7 +276,7 @@ describe("App integration with MSW", () => {
       ),
     );
 
-    fireEvent.click(sidebarApp("Codex"));
+    await switchClient("Codex");
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
         "codex-1",
@@ -328,8 +344,7 @@ describe("App integration with MSW", () => {
       }),
     );
 
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
     await waitFor(() => expect(modeRequests).toBeGreaterThan(0));
     const before = modeRequests;
@@ -347,8 +362,7 @@ describe("App integration with MSW", () => {
 
   // 托盘切到绑号的 Grok 官方卡时，后端可能把原 CLI 登录收进授权中心再换号
   it("refreshes the xAI account list and Grok CLI quota after a grokbuild switch", async () => {
-    const { default: App } = await import("@/App");
-    const { client } = renderApp(App);
+    const { client } = renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -375,8 +389,7 @@ describe("App integration with MSW", () => {
   });
 
   it("resets provider view scroll when switching apps", async () => {
-    const { default: App } = await import("@/App");
-    const { container } = renderApp(App);
+    const { container } = renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -397,7 +410,7 @@ describe("App integration with MSW", () => {
     providerScrollContainer()!.scrollTop = 640;
     providerScrollContainer()!.scrollLeft = 24;
 
-    fireEvent.click(sidebarApp("Codex"));
+    await switchClient("Codex");
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -412,8 +425,7 @@ describe("App integration with MSW", () => {
   }, 10_000);
 
   it("closes provider panels when navigating away from the app page", async () => {
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -427,7 +439,7 @@ describe("App integration with MSW", () => {
     expect(
       await screen.findByTestId("edit-provider-dialog"),
     ).toBeInTheDocument();
-    fireEvent.click(sidebarApp("Codex"));
+    await switchClient("Codex");
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
         "codex-1",
@@ -444,7 +456,7 @@ describe("App integration with MSW", () => {
       expect(screen.queryByTestId("usage-modal")).not.toBeInTheDocument(),
     );
 
-    fireEvent.click(sidebarApp("Codex"));
+    await switchClient("Codex");
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
         "codex-1",
@@ -460,8 +472,7 @@ describe("App integration with MSW", () => {
   }, 10_000);
 
   it("asks before leaving an editor page with unsaved changes", async () => {
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
         "claude-1",
@@ -470,7 +481,7 @@ describe("App integration with MSW", () => {
 
     // 没改过：照常离开，不问
     fireEvent.click(screen.getByText("edit"));
-    fireEvent.click(sidebarApp("Codex"));
+    await switchClient("Codex");
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
         "codex-1",
@@ -484,7 +495,7 @@ describe("App integration with MSW", () => {
     fireEvent.input(screen.getByLabelText("edit-field"), {
       target: { value: "draft" },
     });
-    fireEvent.click(sidebarApp("Claude Code"));
+    await switchClient("Claude Code");
     expect(await screen.findByTestId("confirm-message")).toHaveTextContent(
       "common.unsavedLeaveMessage",
     );
@@ -509,8 +520,7 @@ describe("App integration with MSW", () => {
   }, 10_000);
 
   it("keeps the unsaved guard when re-clicking the current page", async () => {
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
         "claude-1",
@@ -518,7 +528,8 @@ describe("App integration with MSW", () => {
     );
 
     fireEvent.click(sidebarApp("MCP"));
-    fireEvent.input(await screen.findByLabelText("mcp-field"), {
+    const editor = await screen.findByTestId("mcp-editor");
+    fireEvent.input(within(editor).getByLabelText("mcp-field"), {
       target: { value: "draft" },
     });
 
@@ -537,8 +548,7 @@ describe("App integration with MSW", () => {
   }, 10_000);
 
   it("shows toast when auto sync fails in background", async () => {
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -597,10 +607,9 @@ describe("App integration with MSW", () => {
     setCurrentProviderId("openclaw", "deepseek");
     setLiveProviderIds("openclaw", ["deepseek-copy"]);
 
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
-    fireEvent.click(sidebarApp("OpenClaw"));
+    await switchClient("OpenClaw");
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -643,8 +652,7 @@ describe("App integration with MSW", () => {
       const add = vi.spyOn(providersApi, "add");
       const sort = vi.spyOn(providersApi, "updateSortOrder");
       try {
-        const { default: App } = await import("@/App");
-        renderApp(App);
+        renderApp();
         await waitFor(() =>
           expect(screen.getByTestId("provider-list").textContent).toContain(
             "opencode-go",
@@ -683,8 +691,7 @@ describe("App integration with MSW", () => {
     });
     setCurrentProviderId("opencode", "custom");
     setLiveProviderIds("opencode", ["custom-copy"]);
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
         "custom",
@@ -722,8 +729,7 @@ describe("App integration with MSW", () => {
       setLiveProviderIds("opencode", ["native"]);
       const add = vi.spyOn(providersApi, "add");
       try {
-        const { default: App } = await import("@/App");
-        renderApp(App);
+        renderApp();
         await waitFor(() =>
           expect(screen.getByTestId("provider-list").textContent).toContain(
             "native",
@@ -758,8 +764,7 @@ describe("App integration with MSW", () => {
     });
     setCurrentProviderId("opencode", "native");
     setLiveProviderIds("opencode", ["native-copy"]);
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
         "native",
@@ -790,8 +795,7 @@ describe("App integration with MSW", () => {
     });
     setCurrentProviderId("mcode", "kimi");
 
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -838,8 +842,7 @@ describe("App integration with MSW", () => {
       ),
     );
 
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list")).toHaveTextContent(
@@ -905,8 +908,7 @@ describe("App integration with MSW", () => {
       ),
     );
 
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("current-provider")).toHaveTextContent(
@@ -959,8 +961,7 @@ describe("App integration with MSW", () => {
       ),
     );
 
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -1000,10 +1001,9 @@ describe("App integration with MSW", () => {
       .spyOn(providersApi, "getOpenClawLiveProviderIds")
       .mockRejectedValueOnce(new Error("broken config"));
 
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
-    fireEvent.click(sidebarApp("OpenClaw"));
+    await switchClient("OpenClaw");
 
     await waitFor(() =>
       expect(screen.getByTestId("provider-list").textContent).toContain(
@@ -1027,9 +1027,8 @@ describe("App integration with MSW", () => {
   });
 
   it("renders the Skills page with its own header", async () => {
-    localStorage.setItem("cc-switch-last-view", "skills");
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    localStorage.setItem(VIEW_STORAGE_KEY, "skills");
+    renderApp();
 
     expect(await screen.findByTestId("unified-skills-panel")).toHaveTextContent(
       "installed",
@@ -1037,10 +1036,9 @@ describe("App integration with MSW", () => {
   });
 
   it("navigates OpenClaw and Hermes pages with underline tabs", async () => {
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
 
-    fireEvent.click(sidebarApp("OpenClaw"));
+    await switchClient("OpenClaw");
     // 首次启动提示是模态对话框，页面其余部分是 aria-hidden，所以带上 hidden
     const openclawTabs = await screen.findByRole("tablist", {
       name: "OpenClaw",
@@ -1070,7 +1068,7 @@ describe("App integration with MSW", () => {
       "openclaw-config-env",
     );
 
-    fireEvent.click(sidebarApp("Hermes"));
+    await switchClient("Hermes");
     const hermesTabs = await screen.findByRole("tablist", {
       name: "Hermes",
       hidden: true,
@@ -1115,9 +1113,8 @@ describe("App integration with MSW", () => {
   });
 
   it("opens the old skillsDiscovery view as the Discover segment", async () => {
-    localStorage.setItem("cc-switch-last-view", "skillsDiscovery");
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    localStorage.setItem(VIEW_STORAGE_KEY, "skillsDiscovery");
+    renderApp();
 
     expect(await screen.findByTestId("unified-skills-panel")).toHaveTextContent(
       "discover",
@@ -1127,8 +1124,7 @@ describe("App integration with MSW", () => {
   it("shows all eight native resize cursors and restores existing inline styles", async () => {
     windowMocks.isLinux.mockReturnValue(true);
     setSettings({ useAppWindowControls: true });
-    const { default: App } = await import("@/App");
-    const { unmount } = renderApp(App);
+    const { unmount } = renderApp();
     const header = document.querySelector("header")!;
     header.style.setProperty("cursor", "help", "important");
     const x = window.innerWidth;
@@ -1183,8 +1179,7 @@ describe("App integration with MSW", () => {
   it("lets the top edge resize before Tauri dragging without blocking inner-header or button events", async () => {
     windowMocks.isLinux.mockReturnValue(true);
     setSettings({ useAppWindowControls: true });
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
     const header = document.querySelector("header")!;
     await waitFor(() => {
       fireEvent.mouseMove(header, { clientX: 500, clientY: 1 });
@@ -1244,8 +1239,7 @@ describe("App integration with MSW", () => {
   it("clears resize hints and leaves events alone when native resizing is unavailable", async () => {
     windowMocks.isLinux.mockReturnValue(true);
     setSettings({ useAppWindowControls: true });
-    const { default: App } = await import("@/App");
-    renderApp(App);
+    renderApp();
     const header = document.querySelector("header")!;
     const moveToEdge = () =>
       fireEvent.mouseMove(header, { clientX: 500, clientY: 1 });

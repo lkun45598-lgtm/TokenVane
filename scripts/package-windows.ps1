@@ -45,7 +45,9 @@ $packageNotes=@"
 TokenVane $packageVersion
 
 请完整解压，保留同目录 DLL，运行 TokenVane.exe。需要 WebView2 Runtime。
-从 8.0.1 或更早版本升级，请退出旧版后手动安装，保留用户目录下的 .tokenvane。
+请先退出其他版本并备份 .tokenvane 和 .tokenvane-studio。不要覆盖原安装目录。
+主库使用 .tokenvane。在“客户端管理 → 独立配置库”访问 .tokenvane-studio。两处写入同一套客户端文件。
+从 8.0.1 或更早版本升级，请退出旧版后手动安装。
 在“设置 → 关于”检查更新或关闭提醒。先下载并校验，再确认安装并重启。
 更新需要程序目录可写。旧版文件保留在同目录 .tokenvane-backup-*/previous 中。
 

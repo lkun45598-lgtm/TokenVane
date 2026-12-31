@@ -195,6 +195,9 @@ describe("workbuddyExpiryLine", () => {
       ["Dec 12", "1,500"],
       ["workbuddy.quota.noExpiry", "120"],
     ]);
+    const january = withExpiries([{ credits: 1, expiresAt: new Date(2027, 0, 2, 12).getTime() }]);
+    expect(workbuddyCardLines(t, january, "en-US", "left", now)?.[1].emphasis)
+      .toBe("Jan 2, 2027");
   });
 
   it("turns orange within three days and then beats the stale note", () => {
@@ -233,9 +236,13 @@ describe("workbuddyExpiryLine", () => {
   });
 
   it("adds an expiry row in the auth center", () => {
-    const state = workbuddyQuotaState(t, withExpiries(expiries), false, "en");
-    expect(
-      state?.kind === "rows" && state.rows.map((row) => row.label),
-    ).toEqual(["体验版", "workbuddy.quota.expiry"]);
+    // The auth center reads the current clock, unlike the card tests above.
+    const labels = (expiresAt: number) => {
+      const quota = withExpiries([{ credits: 10, expiresAt }]);
+      const state = workbuddyQuotaState(t, quota, false, "en");
+      return state?.kind === "rows" && state.rows.map((row) => row.label);
+    };
+    expect(labels(Date.now() + DAY)).toEqual(["体验版", "workbuddy.quota.expiry"]);
+    expect(labels(Date.now() - DAY)).toEqual(["体验版"]);
   });
 });

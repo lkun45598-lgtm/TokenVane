@@ -2,7 +2,6 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::BTreeMap, fs, io::BufRead, path::{Path, PathBuf}, sync::Mutex};
-use tauri::Manager;
 use walkdir::WalkDir;
 
 // Counts are disjoint: uncached input, cache read, cache write, output.
@@ -33,10 +32,39 @@ pub(crate) struct Snapshot {
 #[derive(Default, Serialize, Deserialize)]
 struct LocalCache { #[serde(default)] parser_version: u32, timezone: String, home: String, files: BTreeMap<String, CachedFile> }
 #[derive(Serialize, Deserialize)]
-struct CachedFile { fingerprint: (u64, u128), records: Vec<UsageRecord>, warnings: Vec<String> }
+pub(super) struct CachedFile {
+    pub fingerprint: (u64, u128),
+    pub records: Vec<UsageRecord>,
+    pub warnings: Vec<String>,
+}
+
+pub(super) fn fingerprint(meta: &fs::Metadata) -> (u64, u128) {
+    let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+    (meta.len(), modified.map(|t| t.as_millis()).unwrap_or(0))
+}
+
+// Only a successful parse replaces
+// a fingerprint, including when a log is unavailable during a parser upgrade.
+impl CachedFile {
+    pub fn matches(&self, value: (u64, u128)) -> bool {
+        value.1 != 0 && self.fingerprint == value
+    }
+}
+
+pub(super) fn reindex(files: &mut BTreeMap<String, CachedFile>, timezone: &str) {
+    for file in files.values_mut() {
+        file.fingerprint.1 = 0;
+        for row in &mut file.records {
+            if let Some(time) = row.timestamp.and_then(DateTime::<Utc>::from_timestamp_millis) {
+                row.date = crate::tokenvane::date::date_key_in_timezone(time, timezone);
+            }
+        }
+    }
+}
+
 static READING: Mutex<()> = Mutex::new(());
 
-fn directory(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+fn directory(_app: &tauri::AppHandle) -> Result<PathBuf, String> {
     #[cfg(feature = "e2e")]
     if let Some(path) = std::env::var_os("CODEX_USAGE_TEST_DATA_DIR") { return Ok(path.into()); }
     Ok(crate::tokenvane::workspace_sources::data_root())
@@ -105,11 +133,24 @@ fn local_file(path: &Path, timezone: &str) -> Result<(Vec<UsageRecord>, Vec<Stri
 
 fn local_records(root: &Path, timezone: &str) -> Result<(Vec<UsageRecord>, Vec<String>), String> {
     let path = root.join("estimate-local-v1.json");
-    let mut cache: LocalCache = fs::read(&path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+    let mut warnings = vec![];
+    let mut cache: LocalCache = match fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+            warnings.push("Codex 统计缓存损坏，重新读取原日志".into());
+            LocalCache::default()
+        }),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => LocalCache::default(),
+        Err(error) => return Err(format!("Codex 统计缓存读取失败：{error}")),
+    };
     let home = crate::tokenvane::workspace_sources::path("codex",crate::tokenvane::scanner::default_codex_home());
     let home_key = home.to_string_lossy().into_owned();
-    if cache.timezone != timezone || cache.home != home_key { cache = LocalCache { timezone: timezone.into(), home: home_key, ..Default::default() }; }
-    let mut warnings = vec![];
+    if cache.home != home_key { cache = LocalCache { home: home_key, ..Default::default() }; }
+    let mut dirty = cache.timezone != timezone || cache.parser_version != 2;
+    if dirty {
+        reindex(&mut cache.files, timezone);
+        cache.timezone = timezone.into();
+        cache.parser_version = 2;
+    }
     if !home.exists() { warnings.push("本机 Codex 目录不存在".into()); }
     for folder in [home.join("sessions"), home.join("archived_sessions")] {
         if !folder.exists() { continue; }
@@ -117,25 +158,26 @@ fn local_records(root: &Path, timezone: &str) -> Result<(Vec<UsageRecord>, Vec<S
             let entry = match entry { Ok(entry) => entry, Err(error) => { warnings.push(format!("本机 Codex：{error}")); continue; } };
             if !entry.file_type().is_file() || !crate::tokenvane::session_file::is_session_file(entry.path()) { continue; }
             let key = entry.path().to_string_lossy().into_owned();
-            let meta = entry.metadata().map_err(|error| error.to_string())?;
-            let fingerprint = (meta.len(), meta.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|time| time.as_millis()).unwrap_or(0));
-            if cache.parser_version == 2 && cache.files.get(&key).is_some_and(|file| file.fingerprint == fingerprint) { continue; }
+            let value = match entry.metadata() {
+                Ok(meta) => fingerprint(&meta),
+                Err(error) => { warnings.push(format!("{key}：{error}，沿用此前统计")); continue; }
+            };
+            if cache.files.get(&key).is_some_and(|file| file.matches(value)) { continue; }
             match local_file(entry.path(), timezone) {
-                Ok((records, warnings)) => { cache.files.insert(key, CachedFile { fingerprint, records, warnings }); }
+                Ok((records, warnings)) => { dirty = true; cache.files.insert(key, CachedFile { fingerprint: value, records, warnings }); }
                 Err(error) => warnings.push(format!("{key}：{error}；保留上次统计")),
             }
         }
     }
     // Keep the last valid records for temporarily unavailable or removed logs,
     // matching remote snapshot retention. No historical files are deleted.
-    let mut records = vec![];
-    for (path, file) in &cache.files {
-        records.extend(file.records.iter().cloned());
+    if dirty { crate::tokenvane::remote_usage::save_json(&path, &cache)?; }
+    let mut records = Vec::with_capacity(cache.files.values().map(|f| f.records.len()).sum());
+    for (path, file) in cache.files {
+        records.extend(file.records);
         warnings.extend(file.warnings.iter().map(|warning| format!("{path}：{warning}")));
-        if !Path::new(path).exists() { warnings.push(format!("{path}：原日志已不可见，沿用此前统计")); }
+        if !Path::new(&path).exists() { warnings.push(format!("{path}：原日志已不可见，沿用此前统计")); }
     }
-    cache.parser_version = 2;
-    crate::tokenvane::remote_usage::save_json(&path, &cache)?;
     Ok((records, warnings))
 }
 
@@ -187,4 +229,30 @@ pub(crate) async fn save_estimate_rates(app: tauri::AppHandle, overrides: Value)
     let root = directory(&app)?;
     validate_rates(&overrides)?;
     tauri::async_runtime::spawn_blocking(move || crate::tokenvane::remote_usage::save_json(&root.join("estimate-rates-v1.json"), &overrides)).await.map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retained_history_survives_timezone_change_and_retry() {
+        let row = UsageRecord {
+            id: "response:1".into(), source_id: "codex-local".into(), source_label: "Local".into(),
+            date: "2026-11-30".into(), client: "codex".into(), model: "unknown".into(),
+            project: "/test".into(), usage: [10, 20, 0, 30],
+            timestamp: Some(DateTime::parse_from_rfc3339("2026-11-30T23:30:00Z").unwrap().timestamp_millis()),
+        };
+        let legacy = UsageRecord { id: "response:2".into(), timestamp: None, ..row.clone() };
+        let file = CachedFile { fingerprint: (128, 99), records: vec![row, legacy], warnings: vec![] };
+        assert!(file.matches((128, 99)));
+        assert!(!file.matches((129, 99)));
+        let mut files = BTreeMap::from([("offline".into(), file)]);
+        reindex(&mut files, "Asia/Shanghai");
+        let retained = &files["offline"];
+        assert_eq!(retained.records[0].date, "2026-12-01");
+        assert_eq!(retained.records[1].date, "2026-11-30");
+        assert!(!retained.matches((128, 99)));
+        assert!(!retained.matches((128, 0)));
+    }
 }

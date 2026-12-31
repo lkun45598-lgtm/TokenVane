@@ -1,4 +1,5 @@
 {
+  "tokenvane": {"analytics": "Geräteübergreifende Statistik"},
   "app": {
     "title": "CC Switch",
     "description": "Der All-in-One-Assistent für Claude Code, Codex & Gemini CLI"
@@ -4761,6 +4762,7 @@
     },
     "updatedAt": "Aktualisiert {{time}}",
     "clickToRefresh": "Klicken, um erneut abzufragen",
+    "manualOverview": "Noch keine Kontingentdaten. Aktualisieren Sie die Ansicht oder prüfen Sie den Kontostatus.",
     "manualIdle": "Zum Abfragen des Kontingents auf Aktualisieren klicken",
     "resetCredits": {
       "label": "Zurücksetzungen",

@@ -1,4 +1,5 @@
 {
+  "tokenvane": {"analytics": "Статистика по устройствам"},
   "app": {
     "title": "CC Switch",
     "description": "Универсальный помощник для Claude Code, Codex и Gemini CLI"
@@ -4759,6 +4760,7 @@
     },
     "updatedAt": "Обновлено {{time}}",
     "clickToRefresh": "Нажмите, чтобы проверить снова",
+    "manualOverview": "Данных о квоте пока нет. Обновите сведения или проверьте статус аккаунта.",
     "manualIdle": "Нажмите обновить, чтобы запросить квоту",
     "resetCredits": {
       "label": "Сбросы",

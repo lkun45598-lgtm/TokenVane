@@ -3,12 +3,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::BTreeMap, fs, io::{BufRead, BufReader}, path::{Path, PathBuf}};
 use walkdir::WalkDir;
-use crate::tokenvane::unified_usage::{SourceInfo, UsageRecord};
+use crate::tokenvane::unified_usage::{fingerprint, reindex, CachedFile, SourceInfo, UsageRecord};
 
 #[derive(Default, Serialize, Deserialize)]
 struct Cache { version: u32, timezone: String, home: String, files: BTreeMap<String, CachedFile> }
-#[derive(Serialize, Deserialize)]
-struct CachedFile { fingerprint: (u64, u128), records: Vec<UsageRecord>, warnings: Vec<String> }
 
 pub(crate) fn home() -> PathBuf {
     #[cfg(feature = "e2e")]
@@ -112,38 +110,48 @@ pub(crate) fn estimate_records(root: &Path, timezone: &str) -> (Vec<UsageRecord>
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Cache::default(),
         Err(error) => { warnings.push(format!("DeepSeek Harness 缓存读取失败：{error}")); Cache::default() },
     };
-    if cache.timezone != timezone || cache.home != home_key { cache = Cache { version: 2, timezone: timezone.into(), home: home_key, ..Default::default() }; }
-    if !folder.exists() { warnings.push("未找到 DeepSeek Harness 会话目录".into()); }
-    for entry in WalkDir::new(&folder).follow_links(false).into_iter().filter(|_| folder.exists()) {
+    if cache.home != home_key { cache = Cache { home: home_key, ..Default::default() }; }
+    let mut dirty = cache.version != 2 || cache.timezone != timezone;
+    if dirty {
+        reindex(&mut cache.files, timezone);
+        cache.timezone = timezone.into();
+        cache.version = 2;
+    }
+    let available = folder.exists();
+    if !available { warnings.push("未找到 DeepSeek Harness 会话目录".into()); }
+    for entry in WalkDir::new(&folder).follow_links(false).into_iter().filter(|_| available) {
         let entry = match entry { Ok(entry) => entry, Err(error) => { warnings.push(error.to_string()); continue; } };
         if !entry.file_type().is_file() { continue; }
         let name = entry.file_name().to_string_lossy();
         if !["session.v4.jsonl", "session.v4.jsonl.zstd", "session.v4.jsonl.zst"].contains(&name.as_ref()) { continue; }
         let key = entry.path().to_string_lossy().into_owned();
         let meta = match entry.metadata() { Ok(meta) => meta, Err(error) => { warnings.push(format!("{key}：{error}")); continue; } };
-        let fingerprint = (meta.len(), meta.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|time| time.as_millis()).unwrap_or(0));
-        if cache.version == 2 && cache.files.get(&key).is_some_and(|file| file.fingerprint == fingerprint) { continue; }
+        let fingerprint = fingerprint(&meta);
+        if cache.files.get(&key).is_some_and(|file| file.matches(fingerprint)) { continue; }
         match read_file(entry.path(), timezone) {
             Ok((records, notices)) => {
                 let mut merged = BTreeMap::new();
-                if let Some(previous) = cache.files.get(&key) { for record in &previous.records { merge(&mut merged, record.clone()); } }
+                dirty = true;
+                if let Some(previous) = cache.files.remove(&key) { for record in previous.records { merge(&mut merged, record); } }
                 for record in records { merge(&mut merged, record); }
                 cache.files.insert(key, CachedFile { fingerprint, records: merged.into_values().collect(), warnings: notices });
             },
             Err(error) => warnings.push(format!("{key}：{error}；保留上次统计")),
         }
     }
-    let mut unique = BTreeMap::new();
-    for (path, file) in &cache.files {
-        for record in &file.records { merge(&mut unique, record.clone()); }
-        warnings.extend(file.warnings.iter().map(|warning| format!("{path}：{warning}")));
-        if !Path::new(path).exists() { warnings.push(format!("{path}：原日志已不可见，沿用此前统计")); }
+    if dirty {
+        if let Err(error) = crate::tokenvane::remote_usage::save_json(&cache_path, &cache) { warnings.push(format!("DeepSeek Harness 缓存保存失败：{error}")); }
     }
-    cache.version = 2;
-    if let Err(error) = crate::tokenvane::remote_usage::save_json(&cache_path, &cache) { warnings.push(format!("DeepSeek Harness 缓存保存失败：{error}")); }
+    let files = cache.files.len();
+    let mut unique = BTreeMap::new();
+    for (path, file) in cache.files {
+        for record in file.records { merge(&mut unique, record); }
+        warnings.extend(file.warnings.iter().map(|warning| format!("{path}：{warning}")));
+        if !Path::new(&path).exists() { warnings.push(format!("{path}：原日志已不可见，沿用此前统计")); }
+    }
     let info = SourceInfo {
         id: "deepseek-local".into(), label: "本机 DeepSeek Harness".into(), updated_at: Utc::now().to_rfc3339(),
-        roots: vec![folder.to_string_lossy().into_owned()], files: cache.files.len(), warnings: warnings.clone(), historical_summaries: vec![],
+        roots: vec![folder.to_string_lossy().into_owned()], files, warnings: warnings.clone(), historical_summaries: vec![],
     };
     (unique.into_values().collect(), warnings, info)
 }

@@ -2,7 +2,7 @@ use chrono::{DateTime,Utc};
 use serde::{Deserialize,Serialize};
 use serde_json::Value;
 use std::{collections::{BTreeMap,BTreeSet},fs,io::{BufRead,BufReader},path::{Path,PathBuf}};
-use crate::tokenvane::unified_usage::{SourceInfo,UsageRecord};
+use crate::tokenvane::unified_usage::{fingerprint, reindex, CachedFile, SourceInfo, UsageRecord};
 
 pub(crate) fn default_home()->PathBuf{
     #[cfg(feature="e2e")]
@@ -34,9 +34,7 @@ pub(crate) fn homes()->Vec<PathBuf>{
 }
 
 #[derive(Default,Serialize,Deserialize)]
-struct Cache{version:u32,timezone:String,homes:Vec<String>,files:BTreeMap<String,FileCache>,#[serde(default)] historical:BTreeMap<String,Vec<Value>>}
-#[derive(Serialize,Deserialize)]
-struct FileCache{fingerprint:(u64,u128),records:Vec<UsageRecord>,warnings:Vec<String>}
+struct Cache{version:u32,timezone:String,homes:Vec<String>,files:BTreeMap<String,CachedFile>,#[serde(default)] historical:BTreeMap<String,Vec<Value>>}
 
 fn count(value:Option<&Value>)->Result<i64,String>{
     match value{None=>Ok(0),Some(v)=>v.as_i64().filter(|n|(0..=1_000_000_000_000).contains(n)).ok_or_else(||"Token 字段不是有效非负整数".into())}
@@ -92,11 +90,15 @@ pub(crate) fn estimate_records(root:&Path,timezone:&str)->(Vec<UsageRecord>,Vec<
     let profiles=homes();let roots:Vec<String>=profiles.iter().map(|p|p.join("projects").to_string_lossy().into_owned()).collect();
     let path=root.join("estimate-claude-v1.json");let mut warnings=vec![];
     let mut cache:Cache=match fs::read(&path){Ok(b)=>serde_json::from_slice(&b).unwrap_or_else(|_|{warnings.push("Claude Code 统计缓存损坏，重新读取原日志".into());Cache::default()}),Err(_)=>Cache::default()};
-    if cache.timezone!=timezone{
-        for file in cache.files.values_mut(){for row in &mut file.records{if let Some(time)=row.timestamp.and_then(DateTime::<Utc>::from_timestamp_millis){row.date=crate::tokenvane::date::date_key_in_timezone(time,timezone);}}}
-        cache.timezone=timezone.into();cache.version=0;
+    let mut dirty = cache.version != 1 || cache.timezone != timezone;
+    if dirty {
+        reindex(&mut cache.files, timezone);
+        cache.timezone = timezone.into();
+        cache.version = 1;
     }
-    for directory in &roots{if !cache.homes.contains(directory){cache.homes.push(directory.clone());}}
+    for directory in &roots {
+        if !cache.homes.contains(directory) { cache.homes.push(directory.clone()); dirty = true; }
+    }
     for directory in &cache.homes{if !roots.contains(directory){warnings.push(format!("{directory}：目录已不在当前配置，保留此前历史记录"));}}
     let mut scanned=BTreeSet::new();
     for folder in &roots{
@@ -107,29 +109,49 @@ pub(crate) fn estimate_records(root:&Path,timezone:&str)->(Vec<UsageRecord>,Vec<
             let key=fs::canonicalize(entry.path()).unwrap_or_else(|_|entry.path().to_owned()).to_string_lossy().into_owned();
             if !scanned.insert(key.clone()){continue;}
             let meta=match entry.metadata(){Ok(m)=>m,Err(_)=>{warnings.push(format!("{key}：无法读取文件状态，沿用此前统计"));continue;}};
-            let fingerprint=(meta.len(),meta.modified().ok().and_then(|v|v.duration_since(std::time::UNIX_EPOCH).ok()).map(|v|v.as_millis()).unwrap_or(0));
-            if cache.version==1&&cache.files.get(&key).is_some_and(|v|v.fingerprint==fingerprint){continue;}
+            let fingerprint = fingerprint(&meta);
+            if cache.files.get(&key).is_some_and(|file| file.matches(fingerprint)) { continue; }
             match read_file(entry.path(),timezone){
-                Ok((records,notices))=>{let mut merged=BTreeMap::new();if let Some(old)=cache.files.get(&key){for row in &old.records{merge(&mut merged,row.clone());}}for row in records{merge(&mut merged,row);}cache.files.insert(key,FileCache{fingerprint,records:merged.into_values().collect(),warnings:notices});},
+                Ok((records, notices)) => {
+                    dirty = true;
+                    let mut merged = BTreeMap::new();
+                    if let Some(old) = cache.files.remove(&key) {
+                        for row in old.records { merge(&mut merged, row); }
+                    }
+                    for row in records { merge(&mut merged, row); }
+                    cache.files.insert(key, CachedFile { fingerprint, records: merged.into_values().collect(), warnings: notices });
+                }
                 Err(e)=>warnings.push(format!("{key}：{e}；保留此前有效统计")),
             }
         }
     }
-    let mut rows=BTreeMap::new();
-    for(key,file)in &cache.files{for row in &file.records{merge(&mut rows,row.clone());}warnings.extend(file.warnings.iter().map(|s|format!("{key}：{s}")));if !Path::new(key).exists(){warnings.push(format!("{key}：原日志已不可见，沿用此前统计"));}}
-    if scanned.len()>0&&rows.is_empty(){warnings.push("已发现 Claude Code 日志，但没有有效计量记录；失败占位消息不计为真实用量".into());}
-    let mut historical=vec![];
     for home in &profiles{
         let file=home.join("stats-cache.json");let data:Value=match fs::read(&file).ok().and_then(|b|serde_json::from_slice(&b).ok()){Some(v)=>v,None=>continue,};
         let start=data["firstSessionDate"].as_str().unwrap_or_default().chars().take(10).collect::<String>();let end=data["lastComputedDate"].as_str().unwrap_or_default().chars().take(10).collect::<String>();
         if chrono::NaiveDate::parse_from_str(&start,"%Y-%m-%d").is_err()||chrono::NaiveDate::parse_from_str(&end,"%Y-%m-%d").is_err(){continue;}
         let mut file_history=vec![];
         if let Some(models)=data["modelUsage"].as_object(){for(model,usage)in models{let keys=["inputTokens","cacheReadInputTokens","cacheCreationInputTokens","outputTokens"];let values=keys.map(|key|count(usage.get(key)));if values.iter().any(Result::is_err){continue;}let values=values.map(Result::unwrap);if values.iter().any(|n|*n>0){file_history.push(serde_json::json!({"path":file,"model":model,"periodStart":start,"periodEnd":end,"usage":values}));}}}
-        if !file_history.is_empty(){cache.historical.insert(file.to_string_lossy().into_owned(),file_history);}
+        let key = file.to_string_lossy().into_owned();
+        if !file_history.is_empty() && cache.historical.get(&key) != Some(&file_history) {
+            cache.historical.insert(key, file_history);
+            dirty = true;
+        }
     }
-    for history in cache.historical.values(){historical.extend(history.iter().cloned());}
-    cache.version=1;
-    if crate::tokenvane::remote_usage::save_json(&path,&cache).is_err(){warnings.push("Claude Code 统计缓存保存失败".into());}
+    if dirty && crate::tokenvane::remote_usage::save_json(&path, &cache).is_err() {
+        warnings.push("Claude Code 统计缓存保存失败".into());
+    }
+    let historical = cache.historical.into_values().flatten().collect();
+    let mut rows = BTreeMap::new();
+    for (key, file) in cache.files {
+        for row in file.records { merge(&mut rows, row); }
+        warnings.extend(file.warnings.iter().map(|s| format!("{key}：{s}")));
+        if !scanned.contains(&key) && !Path::new(&key).exists() {
+            warnings.push(format!("{key}：原日志已不可见，沿用此前统计"));
+        }
+    }
+    if !scanned.is_empty() && rows.is_empty() {
+        warnings.push("已发现 Claude Code 日志，但没有有效计量记录。失败占位消息不计为真实用量".into());
+    }
     let info=SourceInfo{id:"claude-local".into(),label:"本机 Claude Code".into(),updated_at:Utc::now().to_rfc3339(),roots:cache.homes.clone(),files:scanned.len(),warnings:warnings.clone(),historical_summaries:historical};
     (rows.into_values().collect(),warnings,info)
 }

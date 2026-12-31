@@ -6,10 +6,8 @@ import { isValidBillingMultiplier } from "@/components/providers/forms/BillingMu
 import { GrokBuildProviderForm } from "@/components/providers/forms/GrokBuildProviderForm";
 import { createTestQueryClient } from "../utils/testQueryClient";
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({ value }: { value: string }) => (
-    <textarea readOnly value={value} />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).preview,
 }));
 
 describe("provider billing multiplier", () => {

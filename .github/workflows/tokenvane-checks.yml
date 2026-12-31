@@ -3,13 +3,16 @@ on:
   pull_request:
   push:
     branches: [main, 'release/v8.*']
-    paths: ['src/**', 'tests/**', 'e2e/**', 'scripts/**', 'package.json', 'pnpm-lock.yaml', 'tsconfig*.json', '.github/workflows/**']
+    paths: ['src/**', 'src-tauri/**', 'tests/**', 'e2e/**', 'scripts/**', 'package.json', 'pnpm-lock.yaml', 'tsconfig*.json', 'vite*.ts', '.github/workflows/**']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   frontend:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -21,5 +24,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm run test:tokenvane
+      - run: pnpm run test:unit --maxWorkers=2 --minWorkers=1 --testTimeout=30000 --hookTimeout=30000
+      - run: python3 -B -m unittest discover -s tests -p 'test*.py'
       - run: pnpm run build:renderer

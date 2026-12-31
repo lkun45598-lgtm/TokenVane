@@ -1,0 +1,26 @@
+{
+  "version": "8.2.0",
+  "items": [
+    {
+      "type": "new",
+      "zh": "客户端管理新增独立配置库，可继续使用独立版的配置与备份。",
+      "zh-TW": "用戶端管理新增獨立設定庫，可繼續使用獨立版的設定與備份。",
+      "en": "Open the separate library in Client Management to reuse Studio settings and backups.",
+      "ja": "クライアント管理で独立版の設定やバックアップを引き続き利用できます。"
+    },
+    {
+      "type": "improve",
+      "zh": "加快按项目和日期筛选用量及汇总费用。",
+      "zh-TW": "加快依專案及日期篩選用量和計算費用。",
+      "en": "Filter usage by project or date and calculate costs faster.",
+      "ja": "プロジェクトや日付による使用量の絞り込みと費用の集計が速くなりました。"
+    },
+    {
+      "type": "fix",
+      "zh": "修复部分远程扫描卡住和模型用量漏计的问题。",
+      "zh-TW": "修正部分遠端掃描停滯和模型用量漏計的問題。",
+      "en": "Fix stalled remote scans and missing usage from some model responses.",
+      "ja": "リモートスキャンの停止と一部モデル応答の集計漏れを修正しました。"
+    }
+  ]
+}

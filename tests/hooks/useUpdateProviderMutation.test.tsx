@@ -1,6 +1,7 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import type { ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useUpdateProviderMutation } from "@/lib/query/mutations";
 import { usageKeys } from "@/lib/query/usage";
@@ -43,12 +44,7 @@ vi.mock("sonner", () => ({
 }));
 
 function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
+  const queryClient = createTestQueryClient("both");
   const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
 
   const wrapper = ({ children }: { children: ReactNode }) => (

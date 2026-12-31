@@ -178,17 +178,23 @@ export function resolveRates(
   if (custom)
     return { rates: custom.rates, basis: "manual" as const, note: custom.note, reference: undefined };
   const reference = referencePrice(model, prices);
-  const rates =
-    reference && reference.longThreshold !== undefined && input > reference.longThreshold
-      ? reference.longRates!
-      : reference?.rates;
   return {
-    rates: rates ?? ([null, null, null, null] as Rates),
+    rates: ratesForInput({ reference, rates: reference?.rates ?? [null, null, null, null] }, input),
     basis: reference ? ("reference" as const) : ("unknown" as const),
     note: reference?.note ?? "",
     reference,
   };
 }
+export function ratesForInput(
+  plan: { reference?: ReferencePrice; rates: Rates },
+  input: number,
+): Rates {
+  const ref = plan.reference;
+  return ref?.longThreshold !== undefined && input > ref.longThreshold
+    ? ref.longRates ?? [null, null, null, null]
+    : plan.rates;
+}
+
 export function parseRateFields(values: string[]): Rates {
   if (values.length !== 4) throw new Error("需要四项单价");
   return values.map((value) => {

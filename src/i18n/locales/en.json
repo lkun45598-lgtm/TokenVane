@@ -4762,6 +4762,7 @@
     },
     "updatedAt": "Updated {{time}}",
     "clickToRefresh": "Click to check again",
+    "manualOverview": "No quota data yet. Refresh or check the account status.",
     "manualIdle": "Click refresh to query quota",
     "resetCredits": {
       "label": "Resets",

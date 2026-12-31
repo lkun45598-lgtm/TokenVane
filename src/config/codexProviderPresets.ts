@@ -1,6 +1,7 @@
 /**
  * Codex 预设供应商配置模板
  */
+import { namedProvider, providerLinks, partner } from "./providerLinks";
 import { ProviderCategory } from "../types";
 import type {
   CodexApiFormat,
@@ -90,6 +91,22 @@ wire_api = "responses"
 requires_openai_auth = ${requiresOpenAiAuth}`;
 }
 
+function reasoning(
+  reasoningLevels: string[],
+  inputModalities?: string[],
+) {
+  return inputModalities ? { inputModalities, reasoningLevels } : { reasoningLevels };
+}
+
+function catalogEntry(
+  model: string,
+  displayName: string,
+  contextWindow: number,
+  options?: Pick<CodexCatalogModel, "inputModalities" | "reasoningLevels" | "defaultReasoningLevel" | "supportsParallelToolCalls">,
+) {
+  return { model, displayName, contextWindow, ...options };
+}
+
 function modelCatalog(
   models: Array<
     | string
@@ -135,14 +152,11 @@ function modelCatalog(
 // that uses it. Every call builds fresh objects, so presets never share state.
 const stepFunApiModels = (): CodexCatalogModel[] =>
   modelCatalog([
-    {
-      model: "step-3.7-flash",
-      displayName: "Step 3.7 Flash",
-      contextWindow: 262144,
+    catalogEntry("step-3.7-flash", "Step 3.7 Flash", 262144, {
       inputModalities: ["text", "image"],
       reasoningLevels: ["low", "medium", "high"],
       defaultReasoningLevel: "high",
-    },
+    }),
   ]);
 
 const stepFunModels = (): CodexCatalogModel[] =>
@@ -152,34 +166,14 @@ const stepFunModels = (): CodexCatalogModel[] =>
     // effort，不填。全系无关思考形态，none 一律不列。effort 下发由后端
     // 按模型推断（2603=low_high 收敛、3.7=passthrough），预设不加
     // codexChatReasoning——显式声明是 provider 级会丢 per-model 门控
-    {
-      model: "step-3.7-flash",
-      displayName: "Step 3.7 Flash",
-      contextWindow: 262144,
-      reasoningLevels: ["low", "medium", "high"],
-    },
-    {
-      model: "step-3.5-flash-2603",
-      displayName: "Step 3.5 Flash 2603",
-      contextWindow: 262144,
-      reasoningLevels: ["low", "high"],
-    },
-    {
-      model: "step-3.5-flash",
-      displayName: "Step 3.5 Flash",
-      contextWindow: 262144,
-    },
+    catalogEntry("step-3.7-flash", "Step 3.7 Flash", 262144, reasoning(["low", "medium", "high"])),
+    catalogEntry("step-3.5-flash-2603", "Step 3.5 Flash 2603", 262144, reasoning(["low", "high"])),
+    catalogEntry("step-3.5-flash", "Step 3.5 Flash", 262144),
   ]);
 
 const streamLakeModels = (): CodexCatalogModel[] =>
   modelCatalog([
-    {
-      model: "kat-coder-pro-v2.5",
-      displayName: "KAT-Coder Pro V2.5",
-      contextWindow: 262144,
-      inputModalities: ["text"],
-      reasoningLevels: ["high"],
-    },
+    catalogEntry("kat-coder-pro-v2.5", "KAT-Coder Pro V2.5", 262144, reasoning(["high"], ["text"])),
   ]);
 
 const miniMaxModels = (): CodexCatalogModel[] =>
@@ -205,6 +199,15 @@ const miniMaxModels = (): CodexCatalogModel[] =>
         "You are Codex, a coding agent based on MiniMax-M3. You and the user share the same workspace and collaborate to achieve the user's goals.",
     },
   ]);
+
+function codexEndpoint(provider: string, baseUrl: string, model?: string) {
+  return {
+    auth: generateThirdPartyAuth(""),
+    config: generateThirdPartyConfig(provider, baseUrl, model),
+    endpointCandidates: [baseUrl],
+  };
+}
+
 
 export const codexProviderPresets: CodexProviderPreset[] = [
   {
@@ -240,41 +243,26 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     requiresOAuth: true,
     // Image modalities come from live Copilot capabilities; otherwise infer them.
     modelCatalog: modelCatalog([
-      {
-        model: "gpt-6-astra",
-        displayName: "GPT-6 Astra",
-        contextWindow: 272000,
+      catalogEntry("gpt-6-astra", "GPT-6 Astra", 272000, {
         reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
         supportsParallelToolCalls: true,
-      },
-      {
-        model: "gpt-5.6-sol",
-        displayName: "GPT-5.6 Sol",
-        contextWindow: 272000,
+      }),
+      catalogEntry("gpt-5.6-sol", "GPT-5.6 Sol", 272000, {
         reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
         supportsParallelToolCalls: true,
-      },
-      {
-        model: "gpt-5.6-terra",
-        displayName: "GPT-5.6 Terra",
-        contextWindow: 272000,
+      }),
+      catalogEntry("gpt-5.6-terra", "GPT-5.6 Terra", 272000, {
         reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
         supportsParallelToolCalls: true,
-      },
-      {
-        model: "gpt-5.6-luna",
-        displayName: "GPT-5.6 Luna",
-        contextWindow: 200000,
+      }),
+      catalogEntry("gpt-5.6-luna", "GPT-5.6 Luna", 200000, {
         reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
         supportsParallelToolCalls: true,
-      },
-      {
-        model: "gpt-5.5",
-        displayName: "GPT-5.5",
-        contextWindow: 272000,
+      }),
+      catalogEntry("gpt-5.5", "GPT-5.5", 272000, {
         reasoningLevels: ["none", "low", "medium", "high", "xhigh"],
         supportsParallelToolCalls: true,
-      },
+      }),
     ]),
     category: "third_party",
     icon: "github",
@@ -287,16 +275,8 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     planKey: "payg",
     regionKey: "cn",
     primePartner: true,
-    websiteUrl:
-      "https://platform.kimi.com?track_id=track-7cf2b91dcde043eda6ef9a95951a042c&aff=cc-switch",
-    apiKeyUrl: "https://platform.kimi.com/console/api-keys?aff=cc-switch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "kimi",
-      "https://api.moonshot.cn/v1",
-      "kimi-k3",
-    ),
-    endpointCandidates: ["https://api.moonshot.cn/v1"],
+    ...providerLinks["Kimi"],
+    ...codexEndpoint("kimi", "https://api.moonshot.cn/v1", "kimi-k3"),
     // 原生 Responses 直连（不需要本地路由接管）：官方 Codex 接入文档
     //（platform.kimi.com/docs/guide/codex-kimi.md，直接以 CC Switch 为例）
     // 给出 base_url = https://api.moonshot.cn/v1 + wire_api = "responses"，
@@ -326,20 +306,14 @@ export const codexProviderPresets: CodexProviderPreset[] = [
       // K3 明写 true，且探针里两端点都把 parallel_tool_calls 回显为 true；
       // 不填会让 Codex ≤0.148 用户从 ProxyChat 模板的 true 退化成 native
       // 模板的 false（0.153.4 起该字段已不存在，填了无害）
-      {
-        model: "kimi-k3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
+      catalogEntry("kimi-k3", "Kimi K3", 1048576, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "kimi-k2.7-code",
-        displayName: "Kimi K2.7 Code",
-        contextWindow: 262144,
+      }),
+      catalogEntry("kimi-k2.7-code", "Kimi K2.7 Code", 262144, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["high"],
-      },
+      }),
     ]),
     category: "cn_official",
     partnerPromotionKey: "kimi",
@@ -353,32 +327,18 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     family: "kimi",
     planKey: "payg",
     regionKey: "intl",
-    websiteUrl:
-      "https://platform.kimi.ai?track_id=track-674ed6e2af924a5682a87421f7cf753a&aff=cc-switch",
-    apiKeyUrl: "https://platform.kimi.ai/console/api-keys?aff=cc-switch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "kimi",
-      "https://api.moonshot.ai/v1",
-      "kimi-k3",
-    ),
-    endpointCandidates: ["https://api.moonshot.ai/v1"],
+    ...providerLinks["Kimi Global"],
+    ...codexEndpoint("kimi", "https://api.moonshot.ai/v1", "kimi-k3"),
     apiFormat: "openai_responses",
     modelCatalog: modelCatalog([
-      {
-        model: "kimi-k3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
+      catalogEntry("kimi-k3", "Kimi K3", 1048576, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "kimi-k2.7-code",
-        displayName: "Kimi K2.7 Code",
-        contextWindow: 262144,
+      }),
+      catalogEntry("kimi-k2.7-code", "Kimi K2.7 Code", 262144, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["high"],
-      },
+      }),
     ]),
     category: "cn_official",
     partnerPromotionKey: "kimi",
@@ -393,13 +353,7 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     primePartner: true,
     websiteUrl: "https://www.kimi.com/code/?aff=cc-switch",
     apiKeyUrl: "https://www.kimi.com/code/?aff=cc-switch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "kimi_coding",
-      "https://api.kimi.com/coding/v1",
-      "kimi-for-coding",
-    ),
-    endpointCandidates: ["https://api.kimi.com/coding/v1"],
+    ...codexEndpoint("kimi_coding", "https://api.kimi.com/coding/v1", "kimi-for-coding"),
     // 原生 Responses 直连（不需要本地路由接管）：官方 Codex 接入文档
     //（kimi.com/code/docs/third-party-tools/codex.html，以 CC Switch 为例）
     // 给出 base_url = https://api.kimi.com/coding/v1 且 wire_api「必须填
@@ -415,38 +369,26 @@ export const codexProviderPresets: CodexProviderPreset[] = [
       // 官方 Codex 指南（2026-09-15）：kimi-for-coding 已升级 K2.8 Preview，
       // 最高 1M 上下文、low/high/max。高速版仍为 256K，独立保留其档位。
       // k3 的 1M 权限取决于会员档位，k3-256k 固定 256K。
-      {
-        model: "kimi-for-coding",
-        displayName: "Kimi For Coding (K2.8 Preview)",
-        contextWindow: 1048576,
+      catalogEntry("kimi-for-coding", "Kimi For Coding (K2.8 Preview)", 1048576, {
         supportsParallelToolCalls: true,
         inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
-      {
-        model: "kimi-for-coding-highspeed",
-        displayName: "Kimi For Coding HighSpeed",
-        contextWindow: 262144,
+      }),
+      catalogEntry("kimi-for-coding-highspeed", "Kimi For Coding HighSpeed", 262144, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["high"],
-      },
-      {
-        model: "k3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("k3", "Kimi K3", 1048576, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
-      {
-        model: "k3-256k",
-        displayName: "Kimi K3 256K",
-        contextWindow: 262144,
+      }),
+      catalogEntry("k3-256k", "Kimi K3 256K", 262144, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "kimi",
@@ -459,57 +401,36 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     family: "kimi",
     planKey: "coding",
     regionKey: "intl",
-    websiteUrl: "https://www.kimi.ai/code?aff=cc-switch",
-    apiKeyUrl: "https://www.kimi.ai/code?aff=cc-switch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "kimi_coding",
-      "https://api.kimi.ai/coding/v1",
-      "kimi-for-coding",
-    ),
-    endpointCandidates: ["https://api.kimi.ai/coding/v1"],
+    ...providerLinks["Kimi For Coding Global"],
+    ...codexEndpoint("kimi_coding", "https://api.kimi.ai/coding/v1", "kimi-for-coding"),
     apiFormat: "openai_responses",
     modelCatalog: modelCatalog([
-      {
-        model: "kimi-for-coding",
-        displayName: "Kimi For Coding",
-        contextWindow: 1048576,
+      catalogEntry("kimi-for-coding", "Kimi For Coding", 1048576, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "max",
-      },
-      {
-        model: "kimi-for-coding-highspeed",
-        displayName: "Kimi For Coding HighSpeed",
-        contextWindow: 262144,
+      }),
+      catalogEntry("kimi-for-coding-highspeed", "Kimi For Coding HighSpeed", 262144, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["high"],
-      },
-      {
-        model: "k3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("k3", "Kimi K3", 1048576, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
-      {
-        model: "k3-256k",
-        displayName: "Kimi K3 256K",
-        contextWindow: 262144,
+      }),
+      catalogEntry("k3-256k", "Kimi K3 256K", 262144, {
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "kimi",
     iconColor: "#6366F1",
   },
   {
-    name: "PackyCode",
-    websiteUrl: "https://www.packyapi.ai",
-    apiKeyUrl: "https://www.packyapi.ai/register?aff=cc-switch",
+    ...namedProvider("PackyCode"),
     category: "third_party",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -528,9 +449,7 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     icon: "packycode",
   },
   {
-    name: "APINebula",
-    websiteUrl: "https://apinebula.ai",
-    apiKeyUrl: "https://apinebula.ai/VjM74M",
+    ...namedProvider("APINebula"),
     category: "third_party",
     auth: generateThirdPartyAuth(""),
     config: `model_provider = "custom"
@@ -545,49 +464,27 @@ wire_api = "responses"
 requires_openai_auth = true`,
     endpointCandidates: ["https://apinebula.ai/v1"],
     apiFormat: "openai_responses",
-    isPartner: true,
-    partnerPromotionKey: "apinebula",
-    icon: "apinebula",
+    ...partner("apinebula"),
   },
   {
-    name: "AICodeMirror",
-    websiteUrl: "https://www.aicodemirror.ai",
-    apiKeyUrl: "https://www.aicodemirror.ai/register?invitecode=9915W3",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...namedProvider("AICodeMirror"),
+    ...codexEndpoint(
       "aicodemirror",
       "https://api.aicodemirror.ai/api/codex/backend-api/codex",
       "gpt-6.1-sol",
     ),
-    endpointCandidates: [
-      "https://api.aicodemirror.ai/api/codex/backend-api/codex",
-    ],
-    isPartner: true,
-    partnerPromotionKey: "aicodemirror",
-    icon: "aicodemirror",
-    iconColor: "#000000",
+    ...partner("aicodemirror", "aicodemirror", "#000000"),
   },
   {
     name: "PatewayAI",
     websiteUrl: "https://pateway.ai",
     apiKeyUrl: "https://pateway.ai/?ch=etzpm8&aff=WB6M6F67#/",
     category: "third_party",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "patewayai",
-      "https://api.pateway.ai/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.pateway.ai/v1"],
-    isPartner: true,
-    partnerPromotionKey: "patewayai",
-    icon: "pateway",
+    ...codexEndpoint("patewayai", "https://api.pateway.ai/v1", "gpt-6.1-sol"),
+    ...partner("patewayai", "pateway"),
   },
   {
-    name: "Modelflare",
-    websiteUrl: "https://modelflare.dev",
-    apiKeyUrl:
-      "https://modelflare.dev/sign-up?utm_medium=referral&utm_source=ccswitch",
+    ...namedProvider("Modelflare"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     // 官方 Codex 文档（docs.modelflare.dev/guides/clients/codex，2026-10-15
@@ -602,14 +499,10 @@ requires_openai_auth = true`,
       "https://modelflare.dev/v1",
       "https://origin.modelflare.dev/v1",
     ],
-    isPartner: true,
-    partnerPromotionKey: "modelflare",
-    icon: "modelflare",
+    ...partner("modelflare"),
   },
   {
-    name: "hao.ai",
-    websiteUrl: "https://hao.ai",
-    apiKeyUrl: "https://hao.ai/invite/DTBZS3OR",
+    ...namedProvider("hao.ai"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     // 接入文档 hao.ai/docs/integrations/codex/model-provider：/v1 + Responses；
@@ -619,14 +512,10 @@ requires_openai_auth = true`,
       "https://api.hao.ai/v1",
       "openai/gpt-5.6-sol",
     ),
-    isPartner: true,
-    partnerPromotionKey: "haoai",
-    icon: "haoai",
+    ...partner("haoai"),
   },
   {
-    name: "StringAI",
-    websiteUrl: "https://www.string.ink",
-    apiKeyUrl: "https://www.string.ink/register?ref=661AE533A60AF110",
+    ...namedProvider("StringAI"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -634,31 +523,16 @@ requires_openai_auth = true`,
       "https://www.string.ink/v1",
       "gpt-6-astra",
     ),
-    isPartner: true,
-    partnerPromotionKey: "stringai",
-    icon: "stringai",
+    ...partner("stringai"),
   },
   {
-    name: "FennoAI",
-    websiteUrl: "https://api.fenno.ai",
-    apiKeyUrl:
-      "https://api.fenno.ai/register?redirect=/purchase?tab=subscription%26group=16&aff=P9MR3D3PLCNL",
+    ...namedProvider("FennoAI"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "fenno",
-      "https://api.fenno.ai",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.fenno.ai"],
-    isPartner: true,
-    partnerPromotionKey: "fenno",
-    icon: "fenno",
+    ...codexEndpoint("fenno", "https://api.fenno.ai", "gpt-6.1-sol"),
+    ...partner("fenno"),
   },
   {
-    name: "RunAPI",
-    websiteUrl: "https://runapi.host",
-    apiKeyUrl: "https://runapi.host/register?aff=iOKB",
+    ...namedProvider("RunAPI"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -667,14 +541,10 @@ requires_openai_auth = true`,
       "gpt-6.1-sol",
     ),
     endpointCandidates: ["https://runapi.host/v1", "https://runapi.co/v1"],
-    isPartner: true,
-    partnerPromotionKey: "runapi",
-    icon: "runapi",
+    ...partner("runapi"),
   },
   {
-    name: "OpenModel",
-    websiteUrl: "https://www.openmodel.ai",
-    apiKeyUrl: "https://www.openmodel.ai?ref=cc-switch",
+    ...namedProvider("OpenModel"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -682,14 +552,10 @@ requires_openai_auth = true`,
       "https://api.openmodel.ai/v1",
       "gpt-6.1-sol",
     ),
-    isPartner: true,
-    partnerPromotionKey: "openmodel",
-    icon: "openmodel",
+    ...partner("openmodel"),
   },
   {
-    name: "GrooRoute Pro",
-    websiteUrl: "https://grooroute.pro",
-    apiKeyUrl: "https://grooroute.pro/sign-up?aff=qqm9",
+    ...namedProvider("GrooRoute Pro"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -701,14 +567,10 @@ requires_openai_auth = true`,
       "https://grooroute.pro/v1",
       "https://grooroute.xyz/v1",
     ],
-    isPartner: true,
-    partnerPromotionKey: "grooroute",
-    icon: "grooroute",
+    ...partner("grooroute"),
   },
   {
-    name: "BuyToken",
-    websiteUrl: "https://buytoken.work",
-    apiKeyUrl: "https://buytoken.work/sign-up?aff=cc-switch",
+    ...namedProvider("BuyToken"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     // 须用 Codex 分组的 Key；地址必须带 /v1（buytoken.work/docs，2026-10-23）
@@ -717,15 +579,12 @@ requires_openai_auth = true`,
       "https://api.buytoken.work/v1",
       "gpt-5.6-sol",
     ),
-    isPartner: true,
-    partnerPromotionKey: "buytoken",
-    icon: "buytoken",
+    ...partner("buytoken"),
   },
   {
     name: "TokenFactory",
     nameKey: "providerForm.presets.tokenfactory",
-    websiteUrl: "https://tokenfactory.cn",
-    apiKeyUrl: "https://console.tokenfactory.cn/login",
+    ...providerLinks["TokenFactory"],
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     // 官方 Codex 文档（docs.tokenfactory.cn/tools/codex，2026-10-15 核对）：
@@ -741,42 +600,25 @@ requires_openai_auth = true`,
     // 平台各模型文档（同日）：GLM / Kimi / DeepSeek 为 low/high/max，Qwen3.8
     // Flash 为 low/medium/xhigh（无 high，故单独给默认档）。首行 = 默认模型
     modelCatalog: modelCatalog([
-      {
-        model: "glm-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "kimi-k3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "deepseek-v4.1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "glm-5.3-flash",
-        displayName: "GLM-5.3-Flash",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "qwen3.8-flash",
-        displayName: "Qwen3.8 Flash",
-        contextWindow: 1000000,
+      catalogEntry("glm-5.3", "GLM-5.3", 1048576, reasoning(["low", "high", "max"], ["text"])),
+      catalogEntry("kimi-k3", "Kimi K3", 1048576, reasoning(["low", "high", "max"], ["text", "image"])),
+      catalogEntry(
+        "deepseek-v4.1-flash",
+        "DeepSeek V4.1 Flash",
+        1048576,
+        reasoning(["low", "high", "max"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "glm-5.3-flash",
+        "GLM-5.3-Flash",
+        1048576,
+        reasoning(["low", "high", "max"], ["text", "image"]),
+      ),
+      catalogEntry("qwen3.8-flash", "Qwen3.8 Flash", 1000000, {
         inputModalities: ["text", "image"],
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
+      }),
     ]),
     icon: "tokenfactory",
   },
@@ -797,86 +639,51 @@ requires_openai_auth = true`,
     // 只有 text）与国内 Token Plan 预设（262144）双重印证，非臆造。
     // 思考档位（codexChatReasoning）国内版有、国际 team 部署未实测，先不声明，
     // 拿到 key 实测后再补
-    name: "FluxA Token Plan",
-    websiteUrl: "https://agentmarket.fluxapay.xyz/",
-    apiKeyUrl: "https://agentmarket.fluxapay.xyz/marketplace/tokenplans",
+    ...namedProvider("FluxA Token Plan"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...codexEndpoint(
       "fluxa_tokenplan",
       "https://api.baiduqianfan.ai/v2/tokenplan/team",
       "deepseek-v4.1-flash",
     ),
-    endpointCandidates: ["https://api.baiduqianfan.ai/v2/tokenplan/team"],
     apiFormat: "openai_chat",
     // 模型表 Capabilities 列只有 Text / Thinking、无视觉项 —— 显式声明纯文本，
     // 与国内 Token Plan 预设一致（勿依赖全局名单）
     modelCatalog: modelCatalog([
-      {
-        model: "deepseek-v4.1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1048576,
+      catalogEntry("deepseek-v4.1-flash", "DeepSeek V4.1 Flash", 1048576, {
         inputModalities: ["text"],
-      },
-      {
-        model: "deepseek-v4-flash-0731",
-        displayName: "DeepSeek V4 Flash 0731",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("deepseek-v4-flash-0731", "DeepSeek V4 Flash 0731", 1048576, {
         inputModalities: ["text"],
-      },
-      {
-        model: "deepseek-v4-flash",
-        displayName: "DeepSeek V4 Flash",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("deepseek-v4-flash", "DeepSeek V4 Flash", 1048576, {
         inputModalities: ["text"],
-      },
-      {
-        model: "deepseek-v3.2",
-        displayName: "DeepSeek V3.2",
-        contextWindow: 131072,
+      }),
+      catalogEntry("deepseek-v3.2", "DeepSeek V3.2", 131072, {
         inputModalities: ["text"],
-      },
-      {
-        model: "glm-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1000000,
+      }),
+      catalogEntry("glm-5.3", "GLM-5.3", 1000000, {
         inputModalities: ["text"],
-      },
-      {
-        model: "glm-5.2",
-        displayName: "GLM-5.2",
-        contextWindow: 500000,
+      }),
+      catalogEntry("glm-5.2", "GLM-5.2", 500000, {
         inputModalities: ["text"],
-      },
-      {
-        model: "glm-5.1",
-        displayName: "GLM-5.1",
-        contextWindow: 198000,
+      }),
+      catalogEntry("glm-5.1", "GLM-5.1", 198000, {
         inputModalities: ["text"],
-      },
-      {
-        model: "glm-5",
-        displayName: "GLM-5",
-        contextWindow: 198000,
+      }),
+      catalogEntry("glm-5", "GLM-5", 198000, {
         inputModalities: ["text"],
-      },
-      {
-        model: "kimi-k2.6",
-        displayName: "Kimi K2.6",
-        contextWindow: 262144,
+      }),
+      catalogEntry("kimi-k2.6", "Kimi K2.6", 262144, {
         inputModalities: ["text"],
-      },
+      }),
     ]),
-    isPartner: true,
-    partnerPromotionKey: "fluxa",
-    icon: "fluxa",
+    ...partner("fluxa"),
   },
   {
     name: "SudoCode.chat",
     family: "sudocode",
-    websiteUrl: "https://sudocode.chat",
-    apiKeyUrl:
-      "https://sudocode.chat/sign-up?aff=CC-SWITCH&utm_source=cc-switch&utm_medium=sponsor&utm_campaign=ccswitch",
+    ...providerLinks["SudoCode.chat"],
     category: "third_party",
     auth: generateThirdPartyAuth(""),
     config: `model_provider = "custom"
@@ -894,15 +701,12 @@ requires_openai_auth = true`,
       "https://api.sudorelay.com/v1",
     ],
     apiFormat: "openai_responses",
-    isPartner: true,
-    partnerPromotionKey: "sudocode",
-    icon: "sudocode",
+    ...partner("sudocode"),
   },
   {
     name: "SudoCode.us",
     family: "sudocode",
-    websiteUrl: "https://sudocode.us",
-    apiKeyUrl: "https://sudocode.us",
+    ...providerLinks["SudoCode.us"],
     category: "third_party",
     auth: generateThirdPartyAuth(""),
     config: `model_provider = "custom"
@@ -922,9 +726,7 @@ requires_openai_auth = true`,
     icon: "sudocode-us",
   },
   {
-    name: "AIGoCode",
-    websiteUrl: "https://aigocode.net",
-    apiKeyUrl: "https://aigocode.net/invite/CC-SWITCH",
+    ...namedProvider("AIGoCode"),
     category: "third_party",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -944,8 +746,7 @@ requires_openai_auth = true`,
   {
     name: "Qiniu",
     nameKey: "providerForm.presets.qiniu",
-    websiteUrl: "https://s.qiniu.com/nMvAvy",
-    apiKeyUrl: "https://s.qiniu.com/nMvAvy",
+    ...providerLinks["Qiniu"],
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -957,46 +758,21 @@ requires_openai_auth = true`,
       "https://api.qnaigc.com/bypass/openai/v1",
       "https://api.modelink.ai/bypass/openai/v1",
     ],
-    isPartner: true,
-    partnerPromotionKey: "qiniu",
-    icon: "qiniu",
+    ...partner("qiniu"),
   },
   {
-    name: "AICoding",
-    websiteUrl: "https://aicoding.inc",
-    apiKeyUrl: "https://aicoding.inc/i/CCSWITCH",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "aicoding",
-      "https://api.aicoding.inc",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.aicoding.inc"],
-    isPartner: true,
-    partnerPromotionKey: "aicoding",
-    icon: "aicoding",
-    iconColor: "#000000",
+    ...namedProvider("AICoding"),
+    ...codexEndpoint("aicoding", "https://api.aicoding.inc", "gpt-6.1-sol"),
+    ...partner("aicoding", "aicoding", "#000000"),
   },
   {
-    name: "SubRouter",
-    websiteUrl: "https://subrouter.ai",
-    apiKeyUrl: "https://subrouter.ai/register?aff=l3ri",
+    ...namedProvider("SubRouter"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "subrouter",
-      "https://subrouter.ai/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://subrouter.ai/v1"],
-    isPartner: true,
-    partnerPromotionKey: "subrouter",
-    icon: "subrouter",
+    ...codexEndpoint("subrouter", "https://subrouter.ai/v1", "gpt-6.1-sol"),
+    ...partner("subrouter"),
   },
   {
-    name: "OspreyAI",
-    websiteUrl: "https://open.ospreyai.cn",
-    apiKeyUrl: "https://open.ospreyai.cn",
+    ...namedProvider("OspreyAI"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     // 目录（open.ospreyai.cn/api/pricing，2026-10-30）有 gpt-6.1-sol，令牌选 GPT 分组；
@@ -1006,15 +782,12 @@ requires_openai_auth = true`,
       "https://open.ospreyai.cn/v1",
       "gpt-6.1-sol",
     ),
-    isPartner: true,
-    partnerPromotionKey: "ospreyai",
-    icon: "ospreyai",
+    ...partner("ospreyai"),
   },
   {
     name: "Shengsuanyun",
     nameKey: "providerForm.presets.shengsuanyun",
-    websiteUrl: "https://www.shengsuanyun.com/?from=CH_4HHXMRYF",
-    apiKeyUrl: "https://www.shengsuanyun.com/?from=CH_4HHXMRYF",
+    ...providerLinks["Shengsuanyun"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "shengsuanyun",
@@ -1022,14 +795,10 @@ requires_openai_auth = true`,
       "openai/gpt-6.1-sol",
     ),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "shengsuanyun",
-    icon: "shengsuanyun",
+    ...partner("shengsuanyun"),
   },
   {
-    name: "88API",
-    websiteUrl: "https://88api.ai",
-    apiKeyUrl: "https://88api.ai/sign-up?aff=HSGY",
+    ...namedProvider("88API"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -1038,14 +807,10 @@ requires_openai_auth = true`,
       "gpt-6.1-sol",
     ),
     endpointCandidates: ["https://api.88api.ai/v1", "https://88api.ai/v1"],
-    isPartner: true,
-    partnerPromotionKey: "88api",
-    icon: "88api",
+    ...partner("88api"),
   },
   {
-    name: "APIKEY.FUN",
-    websiteUrl: "https://apikey.fan",
-    apiKeyUrl: "https://apikey.fan/register?aff=CCSwitch",
+    ...namedProvider("APIKEY.FUN"),
     category: "third_party",
     auth: generateThirdPartyAuth(""),
     config: `model_provider = "custom"
@@ -1064,14 +829,10 @@ requires_openai_auth = true`,
       "https://slb.apikey.fun/v1",
     ],
     apiFormat: "openai_responses",
-    isPartner: true,
-    partnerPromotionKey: "apikeyfun",
-    icon: "apikeyfun",
+    ...partner("apikeyfun"),
   },
   {
-    name: "9527CODE",
-    websiteUrl: "https://9527.codes/register?channel=ccs",
-    apiKeyUrl: "https://9527.codes/register?channel=ccs",
+    ...namedProvider("9527CODE"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -1084,60 +845,28 @@ requires_openai_auth = true`,
       "https://api.9527.codes/v1",
       "https://cdn.9527.codes/v1",
     ],
-    isPartner: true,
-    partnerPromotionKey: "9527code",
-    icon: "9527code",
+    ...partner("9527code"),
   },
   {
-    name: "Code0",
-    websiteUrl: "https://code0.ai",
-    apiKeyUrl: "https://code0.ai/agent/register/B2XHxGjGmRvqgznY",
+    ...namedProvider("Code0"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "code0",
-      "https://code0.ai/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://code0.ai/v1"],
+    ...codexEndpoint("code0", "https://code0.ai/v1", "gpt-6.1-sol"),
     icon: "code0",
   },
   {
-    name: "TeamoRouter",
-    websiteUrl: "https://teamorouter.com",
-    apiKeyUrl:
-      "https://teamorouter.com/?utm_source=cc_switch&utm_medium=referral&utm_campaign=ai_directory",
+    ...namedProvider("TeamoRouter"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "teamorouter",
-      "https://api.teamorouter.com/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.teamorouter.com/v1"],
-    isPartner: true,
-    partnerPromotionKey: "teamorouter",
-    icon: "teamorouter",
+    ...codexEndpoint("teamorouter", "https://api.teamorouter.com/v1", "gpt-6.1-sol"),
+    ...partner("teamorouter"),
   },
   {
-    name: "PPIO",
-    websiteUrl: "https://ppio.com",
-    apiKeyUrl: "https://ppio.com/activity/ccswitch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "ppio",
-      "https://api.ppio.com/openai/v1",
-      "deepseek/deepseek-v4.1-flash",
-    ),
-    endpointCandidates: ["https://api.ppio.com/openai/v1"],
+    ...namedProvider("PPIO"),
+    ...codexEndpoint("ppio", "https://api.ppio.com/openai/v1", "deepseek/deepseek-v4.1-flash"),
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
-      {
-        model: "deepseek/deepseek-v4.1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1048576,
+      catalogEntry("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash", 1048576, {
         inputModalities: ["text"],
-      },
+      }),
     ]),
     codexChatReasoning: {
       supportsThinking: true,
@@ -1147,15 +876,10 @@ requires_openai_auth = true`,
       outputFormat: "reasoning_content",
     },
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "ppio",
-    icon: "ppio",
-    iconColor: "#2874FF",
+    ...partner("ppio", "ppio", "#2874FF"),
   },
   {
-    name: "ClaudeCN",
-    websiteUrl: "https://claudecn.top",
-    apiKeyUrl: "https://claudecn.ai/register?aff=HEL9",
+    ...namedProvider("ClaudeCN"),
     category: "third_party",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -1163,18 +887,13 @@ requires_openai_auth = true`,
       "https://claudecn.top/v1",
       "gpt-6.1-sol",
     ),
-    isPartner: true,
-    partnerPromotionKey: "claudecn",
-    icon: "claudecn",
+    ...partner("claudecn"),
   },
   {
     name: "火山 Agent Plan",
     family: "volcengine",
     planKey: "agentPlan",
-    websiteUrl:
-      "https://www.volcengine.com/activity/agentplan?ac=MMAP8JTTCAQ2&rc=6J6FV5N2&utm_source=OWO&utm_medium=devrel-1&utm_campaign=hw&utm_term=ccswitch&utm_content=hw",
-    apiKeyUrl:
-      "https://www.volcengine.com/activity/agentplan?ac=MMAP8JTTCAQ2&rc=6J6FV5N2&utm_source=OWO&utm_medium=devrel-1&utm_campaign=hw&utm_term=ccswitch&utm_content=hw",
+    ...providerLinks["火山 Agent Plan"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "ark_agentplan",
@@ -1201,19 +920,13 @@ requires_openai_auth = true`,
       },
     ]),
     category: "cn_official",
-    isPartner: true,
-    partnerPromotionKey: "volcengine_agentplan",
-    icon: "huoshan",
-    iconColor: "#3370FF",
+    ...partner("volcengine_agentplan", "huoshan", "#3370FF"),
   },
   {
     name: "火山 Coding Plan",
     family: "volcengine",
     planKey: "codingPlan",
-    websiteUrl:
-      "https://www.volcengine.com/activity/codingplan?ac=MMAP8JTTCAQ2&rc=6J6FV5N2&utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    apiKeyUrl:
-      "https://www.volcengine.com/activity/codingplan?ac=MMAP8JTTCAQ2&rc=6J6FV5N2&utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
+    ...providerLinks["火山 Coding Plan"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "ark_codingplan",
@@ -1238,26 +951,15 @@ requires_openai_auth = true`,
       },
     ]),
     category: "cn_official",
-    isPartner: true,
-    partnerPromotionKey: "volcengine_codingplan",
-    icon: "huoshan",
-    iconColor: "#3370FF",
+    ...partner("volcengine_codingplan", "huoshan", "#3370FF"),
   },
   {
-    name: "BytePlus",
-    websiteUrl:
-      "https://www.byteplus.com/en/product/modelark?utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    apiKeyUrl:
-      "https://www.byteplus.com/en/product/modelark?utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...namedProvider("BytePlus"),
+    ...codexEndpoint(
       "byteplus",
       "https://ark.ap-southeast.bytepluses.com/api/coding/v3",
       "ark-code-latest",
     ),
-    endpointCandidates: [
-      "https://ark.ap-southeast.bytepluses.com/api/coding/v3",
-    ],
     // 国际站已核实（2026-08-15 盘点）：BytePlus 官方 Codex 接入文档
     //（docs.byteplus.com/en/docs/ModelArk/2556056）标准 config.toml 的
     // base_url 就是本端点且 wire_api="responses"，OpenCode 文档亦明写
@@ -1275,27 +977,19 @@ requires_openai_auth = true`,
       },
     ]),
     category: "cn_official",
-    isPartner: true,
-    partnerPromotionKey: "byteplus",
-    icon: "byteplus",
-    iconColor: "#3370FF",
+    ...partner("byteplus", "byteplus", "#3370FF"),
   },
   {
     name: "Volcengine Doubao",
     family: "volcengine",
     planKey: "payg",
     nameKey: "providerForm.presets.doubaoseed",
-    websiteUrl:
-      "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey?apikey=%7B%7D&utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    apiKeyUrl:
-      "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey?apikey=%7B%7D&utm_campaign=hw&utm_content=ccswitch&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=ccswitch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["Volcengine Doubao"],
+    ...codexEndpoint(
       "doubaoseed",
       "https://ark.cn-beijing.volces.com/api/v3",
       "doubao-seed-2-1-pro-260915",
     ),
-    endpointCandidates: ["https://ark.cn-beijing.volces.com/api/v3"],
     // 火山方舟主数据面 /api/v3 原生支持 Responses API（/api/v3/responses），无需路由接管转换
     apiFormat: "openai_responses",
     // 无官方 catalog：合成 MiMo 式（shell_command 编辑、不发 freeform apply_patch），
@@ -1312,37 +1006,24 @@ requires_openai_auth = true`,
       },
     ]),
     category: "cn_official",
-    isPartner: true,
-    partnerPromotionKey: "doubaoseed",
-    icon: "doubao",
-    iconColor: "#3370FF",
+    ...partner("doubaoseed", "doubao", "#3370FF"),
   },
   {
     name: "SiliconFlow",
     family: "siliconflow",
     regionKey: "cn",
-    websiteUrl: "https://siliconflow.cn",
-    apiKeyUrl: "https://cloud.siliconflow.cn/i/YflgU2Ve",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "siliconflow",
-      "https://api.siliconflow.cn/v1",
-      "deepseek-ai/DeepSeek-V4-Flash",
-    ),
-    endpointCandidates: ["https://api.siliconflow.cn/v1"],
+    ...providerLinks["SiliconFlow"],
+    ...codexEndpoint("siliconflow", "https://api.siliconflow.cn/v1", "deepseek-ai/DeepSeek-V4-Flash"),
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
       // 国内 M2.5 于 2026-09-11 下线；siliconflow.cn/models 当前可用的
       // V4 Flash 为 0731 版本。平台 Chat API 只区分 high/max，不能照抄原厂档位：
       // https://docs.siliconflow.cn/docs/api/chat-completions-post
-      {
-        model: "deepseek-ai/DeepSeek-V4-Flash",
-        displayName: "DeepSeek V4 Flash",
-        contextWindow: 1048576,
+      catalogEntry("deepseek-ai/DeepSeek-V4-Flash", "DeepSeek V4 Flash", 1048576, {
         inputModalities: ["text"],
         reasoningLevels: ["high", "max"],
         defaultReasoningLevel: "high",
-      },
+      }),
     ]),
     // 显式覆盖平台旧的 supportsEffort:false 推断，使目录中的两档实际下发。
     codexChatReasoning: {
@@ -1354,73 +1035,37 @@ requires_openai_auth = true`,
       outputFormat: "reasoning_content",
     },
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "siliconflow",
-    icon: "siliconflow",
-    iconColor: "#6E29F6",
+    ...partner("siliconflow", "siliconflow", "#6E29F6"),
   },
   {
     name: "SiliconFlow en",
     family: "siliconflow",
     regionKey: "intl",
-    websiteUrl: "https://siliconflow.com",
-    apiKeyUrl: "https://cloud.siliconflow.cn/i/YflgU2Ve",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "siliconflow_en",
-      "https://api.siliconflow.com/v1",
-      "MiniMaxAI/MiniMax-M3",
-    ),
-    endpointCandidates: ["https://api.siliconflow.com/v1"],
+    ...providerLinks["SiliconFlow en"],
+    ...codexEndpoint("siliconflow_en", "https://api.siliconflow.com/v1", "MiniMaxAI/MiniMax-M3"),
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
       // 2026-08-15 盘点：M2.7 在 SiliconFlow 从未上架，.com 站换 M3（官方页
       // 1M 窗口=1049K tokens；.cn 站无 M3 勿互套）。SiliconFlow 平台开关是
       // enable_thinking 布尔（后端按平台推断兜底），M3 可关思考 → 两态
-      {
-        model: "MiniMaxAI/MiniMax-M3",
-        displayName: "MiniMax M3",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
+      catalogEntry("MiniMaxAI/MiniMax-M3", "MiniMax M3", 1048576, reasoning(["none", "high"])),
     ]),
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "siliconflow",
-    icon: "siliconflow",
-    iconColor: "#000000",
+    ...partner("siliconflow", "siliconflow", "#000000"),
   },
   {
-    name: "A6API",
-    websiteUrl: "https://www.a6api.vip",
-    apiKeyUrl: "https://a6api.vip/register?aff=AqNr",
+    ...namedProvider("A6API"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "a6api",
-      "https://api.a6api.vip/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.a6api.vip/v1"],
-    isPartner: true,
-    partnerPromotionKey: "a6api",
-    icon: "a6api",
+    ...codexEndpoint("a6api", "https://api.a6api.vip/v1", "gpt-6.1-sol"),
+    ...partner("a6api"),
   },
   {
     name: "Compshare",
     family: "compshare",
     planKey: "payg",
     nameKey: "providerForm.presets.ucloud",
-    websiteUrl: "https://www.compshare.cn",
-    apiKeyUrl:
-      "https://www.compshare.cn/coding-plan?ytag=GPU_YY_YX_git_cc-switch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "compshare",
-      "https://api.modelverse.cn/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.modelverse.cn/v1"],
+    ...providerLinks["Compshare"],
+    ...codexEndpoint("compshare", "https://api.modelverse.cn/v1", "gpt-6.1-sol"),
     category: "aggregator",
     isPartner: true, // 合作伙伴
     partnerPromotionKey: "ucloud", // 促销信息 i18n key
@@ -1432,16 +1077,8 @@ requires_openai_auth = true`,
     family: "compshare",
     planKey: "codingPlan",
     nameKey: "providerForm.presets.ucloudCoding",
-    websiteUrl: "https://www.compshare.cn",
-    apiKeyUrl:
-      "https://www.compshare.cn/coding-plan?ytag=GPU_YY_YX_git_cc-switch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "compshare_coding",
-      "https://cp.compshare.cn/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://cp.compshare.cn/v1"],
+    ...providerLinks["Compshare"],
+    ...codexEndpoint("compshare_coding", "https://cp.compshare.cn/v1", "gpt-6.1-sol"),
     category: "aggregator",
     isPartner: true, // 合作伙伴
     partnerPromotionKey: "ucloud", // 促销信息 i18n key（复用）
@@ -1449,24 +1086,14 @@ requires_openai_auth = true`,
     iconColor: "#000000",
   },
   {
-    name: "CCSub",
-    websiteUrl: "https://www.ccsub.net",
-    apiKeyUrl: "https://www.ccsub.net/register?ref=Y6Z8DXEA",
+    ...namedProvider("CCSub"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "ccsub",
-      "https://www.ccsub.net/v1",
-      "gpt-6-astra",
-    ),
-    endpointCandidates: ["https://www.ccsub.net/v1"],
+    ...codexEndpoint("ccsub", "https://www.ccsub.net/v1", "gpt-6-astra"),
     isPartner: true,
     icon: "ccsub",
   },
   {
-    name: "SSSAiCode",
-    websiteUrl: "https://sssaicodeapi.com",
-    apiKeyUrl: "https://sssaicodeapi.com/register?ref=DCP0SM",
+    ...namedProvider("SSSAiCode"),
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "sssaicode",
@@ -1485,32 +1112,14 @@ requires_openai_auth = true`,
     iconColor: "#000000",
   },
   {
-    name: "SoleAPI",
-    websiteUrl: "https://soleapi.com",
-    apiKeyUrl: "https://soleapi.com/r/ccswitch",
+    ...namedProvider("SoleAPI"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "soleapi",
-      "https://soleapi.com/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://soleapi.com/v1"],
-    isPartner: true,
-    partnerPromotionKey: "soleapi",
-    icon: "soleapi",
+    ...codexEndpoint("soleapi", "https://soleapi.com/v1", "gpt-6.1-sol"),
+    ...partner("soleapi"),
   },
   {
-    name: "Micu",
-    websiteUrl: "https://www.micuapi.ai",
-    apiKeyUrl: "https://www.micuapi.ai/register?aff=aOYQ",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "micu",
-      "https://www.micuapi.ai/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://www.micuapi.ai/v1"],
+    ...namedProvider("Micu"),
+    ...codexEndpoint("micu", "https://www.micuapi.ai/v1", "gpt-6.1-sol"),
     category: "third_party",
     isPartner: true, // 合作伙伴
     partnerPromotionKey: "micu", // 促销信息 i18n key
@@ -1518,9 +1127,7 @@ requires_openai_auth = true`,
     iconColor: "#000000",
   },
   {
-    name: "RightCode",
-    websiteUrl: "https://www.rightapi.ai",
-    apiKeyUrl: "https://www.rightapi.ai/register?aff=CCSWITCH",
+    ...namedProvider("RightCode"),
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "rightcode",
@@ -1528,15 +1135,10 @@ requires_openai_auth = true`,
       "gpt-6.1-sol",
     ),
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "rightcode",
-    icon: "rc",
-    iconColor: "#E96B2C",
+    ...partner("rightcode", "rc", "#E96B2C"),
   },
   {
-    name: "Cubence",
-    websiteUrl: "https://cubence.com",
-    apiKeyUrl: "https://cubence.com/signup?code=CCSWITCH&source=ccs",
+    ...namedProvider("Cubence"),
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "cubence",
@@ -1556,40 +1158,21 @@ requires_openai_auth = true`,
     iconColor: "#000000",
   },
   {
-    name: "CrazyRouter",
-    websiteUrl: "https://www.crazyrouter.com",
-    apiKeyUrl: "https://www.crazyrouter.com/register?aff=OZcm&ref=cc-switch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "crazyrouter",
-      "https://cn.crazyrouter.com/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://cn.crazyrouter.com/v1"],
-    isPartner: true,
-    partnerPromotionKey: "crazyrouter",
-    icon: "crazyrouter",
-    iconColor: "#000000",
+    ...namedProvider("CrazyRouter"),
+    ...codexEndpoint("crazyrouter", "https://cn.crazyrouter.com/v1", "gpt-6.1-sol"),
+    ...partner("crazyrouter", "crazyrouter", "#000000"),
   },
   {
     name: "DMXAPI",
     websiteUrl: "https://www.dmxapi.cn",
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "dmxapi",
-      "https://www.dmxapi.cn/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://www.dmxapi.cn/v1"],
+    ...codexEndpoint("dmxapi", "https://www.dmxapi.cn/v1", "gpt-6.1-sol"),
     isPartner: true, // 合作伙伴
     partnerPromotionKey: "dmxapi", // 促销信息 i18n key
     icon: "dmxapi",
   },
   {
-    name: "XycAi",
-    websiteUrl: "https://xycai.us",
-    apiKeyUrl: "https://xycai.us/register?aff=Uhu9",
+    ...namedProvider("XycAi"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -1601,14 +1184,10 @@ requires_openai_auth = true`,
       "https://apicdn.xycai.us/v1",
       "https://apicdn.xyc.ai/v1",
     ],
-    isPartner: true,
-    partnerPromotionKey: "xycai",
-    icon: "xycai",
+    ...partner("xycai"),
   },
   {
-    name: "AllTokens",
-    websiteUrl: "https://alltokens.cc",
-    apiKeyUrl: "https://alltokens.cc/register",
+    ...namedProvider("AllTokens"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     // Sub2API 网关：Key 绑定单个分组，须用 GPT 分组的 Key（分组与模型见
@@ -1618,9 +1197,7 @@ requires_openai_auth = true`,
       "https://alltokens.cc/v1",
       "gpt-6.1-sol",
     ),
-    isPartner: true,
-    partnerPromotionKey: "alltokens",
-    icon: "alltokens",
+    ...partner("alltokens"),
   },
   {
     name: "AllTokens SI",
@@ -1636,14 +1213,10 @@ requires_openai_auth = true`,
       "https://alltokens.si/v1",
       "gpt-6.1-sol",
     ),
-    isPartner: true,
-    partnerPromotionKey: "alltokens_si",
-    icon: "alltokens-si",
+    ...partner("alltokens_si", "alltokens-si"),
   },
   {
-    name: "APIONE",
-    websiteUrl: "https://apione.ai",
-    apiKeyUrl: "https://apione.ai/zh?source=ccswitch",
+    ...namedProvider("APIONE"),
     category: "aggregator",
     // 文档 apione.ai/docs/guides/codex.md：base_url=https://api.apione.ai/v1、wire_api=responses；
     // gpt-6.2-sol 见模型广场 apione.ai/zh/models（2026-11-28），/v1/models 要 Key，未用真 Key 验证
@@ -1654,14 +1227,10 @@ requires_openai_auth = true`,
       "gpt-6.2-sol",
     ),
     apiFormat: "openai_responses",
-    isPartner: true,
-    partnerPromotionKey: "apione",
-    icon: "apione",
+    ...partner("apione"),
   },
   {
-    name: "FastAIToken",
-    websiteUrl: "https://www.fastaitoken.com",
-    apiKeyUrl: "https://www.fastaitoken.com/register?promo=CC-SWITCH&utm=ccs",
+    ...namedProvider("FastAIToken"),
     category: "aggregator",
     // Sub2API 网关：Key 绑定分组，GPT 要用 OpenAI 分组的 Key（docs.fastaitoken.com/docs/api-manual）；
     // 模型列表要登录才能看，模型 ID 取自官方文档示例 gpt-6.1-sol，未用真 Key 验证
@@ -1672,16 +1241,13 @@ requires_openai_auth = true`,
       "gpt-6.1-sol",
     ),
     apiFormat: "openai_responses",
-    isPartner: true,
-    partnerPromotionKey: "fastaitoken",
-    icon: "fastaitoken",
+    ...partner("fastaitoken"),
   },
   // ===== 非赞助商预设：应用内展示按显示名排序，此处文件顺序不影响展示 =====
   {
     name: "Tu-zi",
     nameKey: "providerForm.presets.tuzi",
-    websiteUrl: "https://api.tu-zi.com",
-    apiKeyUrl: "https://api.tu-zi.com/token",
+    ...providerLinks["Tu-zi"],
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -1698,23 +1264,13 @@ requires_openai_auth = true`,
     icon: "tuzi",
   },
   {
-    name: "Amux",
-    websiteUrl: "https://amux.ai",
-    apiKeyUrl: "https://amux.ai",
+    ...namedProvider("Amux"),
     category: "aggregator",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "amux",
-      "https://api.amux.ai/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.amux.ai/v1"],
+    ...codexEndpoint("amux", "https://api.amux.ai/v1", "gpt-6.1-sol"),
     icon: "amux",
   },
   {
-    name: "AtlasCloud",
-    websiteUrl: "https://www.atlascloud.ai/console/coding-plan",
-    apiKeyUrl: "https://www.atlascloud.ai/console/coding-plan",
+    ...namedProvider("AtlasCloud"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: `model_provider = "custom"
@@ -1730,13 +1286,7 @@ requires_openai_auth = true`,
     modelCatalog: modelCatalog([
       // 2026-10-24 公开目录 https://api.atlascloud.ai/v1/models 已有 GLM-5.3，
       // 默认由 5.2 上调（Coding Plan 是否同步收录 5.3 未经 Key 实测）。
-      {
-        model: "zai-org/glm-5.3",
-        displayName: "GLM 5.3",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
+      catalogEntry("zai-org/glm-5.3", "GLM 5.3", 1048576, reasoning(["high"], ["text"])),
     ]),
     // 平台未确认该模型的思考开关/effort 契约；单档仅表示思考模式，
     // 显式覆盖以免后端按 GLM 模型名注入原厂 thinking 字段。
@@ -1752,9 +1302,7 @@ requires_openai_auth = true`,
   {
     // 平台文档只写了 chat/completions 与 messages；/v1/responses 经探测是
     // 真实路由（未知路径 404、该路径 401 缺鉴权），GPT 系按原生 Responses 直连。
-    name: "Soshow",
-    websiteUrl: "https://aimarket.so-show.com",
-    apiKeyUrl: "https://aimarket.so-show.com/workbench/access-key",
+    ...namedProvider("Soshow"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -1794,16 +1342,8 @@ requires_openai_auth = true`,
   {
     // OpenAI 平台 API Key 直连（按量计费，和上面的 ChatGPT 登录卡是两套额度）。
     // api.openai.com 已在原生 Responses 白名单里，GPT 行由后端镜像官方目录，不另写 modelCatalog。
-    name: "OpenAI API",
-    websiteUrl: "https://platform.openai.com",
-    apiKeyUrl: "https://platform.openai.com/api-keys",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "openai",
-      "https://api.openai.com/v1",
-      "gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.openai.com/v1"],
+    ...namedProvider("OpenAI API"),
+    ...codexEndpoint("openai", "https://api.openai.com/v1", "gpt-6.1-sol"),
     category: "cn_official",
     icon: "openai",
     iconColor: "#00A67E",
@@ -1817,15 +1357,11 @@ requires_openai_auth = true`,
     name: "Gemini",
     websiteUrl: "https://aistudio.google.com/",
     apiKeyUrl: "https://aistudio.google.com/app/apikey",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...codexEndpoint(
       "gemini",
       "https://generativelanguage.googleapis.com/v1beta/openai/v1/",
       "gemini-4-carbon",
     ),
-    endpointCandidates: [
-      "https://generativelanguage.googleapis.com/v1beta/openai/v1/",
-    ],
     apiFormat: "openai_chat",
     modelCatalog: [
       {
@@ -1860,16 +1396,8 @@ requires_openai_auth = true`,
     iconColor: "#4285F4",
   },
   {
-    name: "DeepSeek",
-    websiteUrl: "https://platform.deepseek.com",
-    apiKeyUrl: "https://platform.deepseek.com/api_keys",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "deepseek",
-      "https://api.deepseek.com",
-      "deepseek-flash",
-    ),
-    endpointCandidates: ["https://api.deepseek.com"],
+    ...namedProvider("DeepSeek"),
+    ...codexEndpoint("deepseek", "https://api.deepseek.com", "deepseek-flash"),
     // DeepSeek 官方 Codex 文档（api-docs.deepseek.com → agent_integrations/codex）：
     // 当前官方推荐 deepseek-flash（V4.1 Flash）；旧 v4-flash 别名继续由后端兼容。
     // deepseek-flash 原生 Responses（wire_api=responses 对自家 base_url），无需路由接管转换。
@@ -1897,8 +1425,7 @@ requires_openai_auth = true`,
     name: "Zhipu GLM",
     family: "zhipu",
     regionKey: "cn",
-    websiteUrl: "https://open.bigmodel.cn",
-    apiKeyUrl: "https://www.bigmodel.cn/claude-code",
+    ...providerLinks["Zhipu GLM"],
     auth: generateThirdPartyAuth(""),
     // 智谱三端点分立（docs.bigmodel.cn/cn/coding-plan/tool/others）：Anthropic
     // /api/anthropic、OpenAI Chat /api/coding/paas/v4、OpenAI Responses /api/v1，
@@ -1927,32 +1454,23 @@ requires_openai_auth = true`,
     // glm-5.3 行改名成 flash（改名会连带继承该行隐藏的 ["text"] 声明，Codex
     // 因此拦截图片，见 #7688）。
     modelCatalog: modelCatalog([
-      {
-        model: "glm-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1048576,
+      catalogEntry("glm-5.3", "GLM-5.3", 1048576, {
         inputModalities: ["text"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "max",
-      },
-      {
-        model: "glm-5.3-flash",
-        displayName: "GLM-5.3-Flash",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("glm-5.3-flash", "GLM-5.3-Flash", 1048576, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "max",
-      },
-      {
-        model: "glm-5-turbo",
-        displayName: "GLM-5-Turbo",
-        contextWindow: 204800,
+      }),
+      catalogEntry("glm-5-turbo", "GLM-5-Turbo", 204800, {
         inputModalities: ["text"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["max"],
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "zhipu",
@@ -1962,8 +1480,7 @@ requires_openai_auth = true`,
     name: "Zhipu GLM en",
     family: "zhipu",
     regionKey: "intl",
-    websiteUrl: "https://z.ai",
-    apiKeyUrl: "https://z.ai/subscribe",
+    ...providerLinks["Zhipu GLM en"],
     auth: generateThirdPartyAuth(""),
     // 国际站同上（docs.z.ai/devpack/tool/others + devpack/tool/codex，2026-09-04
     // 核对）：Responses 端点 /api/v1，官方 models.json 仅列 glm-5.3。
@@ -1977,24 +1494,18 @@ requires_openai_auth = true`,
     endpointCandidates: ["https://api.z.ai/api/v1"],
     apiFormat: "openai_responses",
     modelCatalog: modelCatalog([
-      {
-        model: "glm-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1048576,
+      catalogEntry("glm-5.3", "GLM-5.3", 1048576, {
         inputModalities: ["text"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "max",
-      },
-      {
-        model: "glm-5.3-flash",
-        displayName: "GLM-5.3-Flash",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("glm-5.3-flash", "GLM-5.3-Flash", 1048576, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "max",
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "zhipu",
@@ -2004,9 +1515,7 @@ requires_openai_auth = true`,
     name: "Baidu Qianfan",
     family: "baidu-qianfan",
     planKey: "payg",
-    websiteUrl: "https://cloud.baidu.com/product/qianfan_modelbuilder",
-    apiKeyUrl:
-      "https://console.bce.baidu.com/qianfan/ais/console/applicationConsole/application",
+    ...providerLinks["Baidu Qianfan"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "qianfan",
@@ -2022,13 +1531,7 @@ requires_openai_auth = true`,
       // 贵且效果不如 Flash），窗口按千帆部署的 1M。
       // 纯文本，不继承 DeepSeek 原厂将旧 Flash 别名升级为视觉模型的行为。
       // high 与生成的配置一致；不把 Chat 的 thinking 开关当成 Responses none。
-      {
-        model: "deepseek-v4-flash",
-        displayName: "DeepSeek V4 Flash",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
+      catalogEntry("deepseek-v4-flash", "DeepSeek V4 Flash", 1048576, reasoning(["high"], ["text"])),
     ]),
     category: "cn_official",
     icon: "baidu",
@@ -2038,28 +1541,19 @@ requires_openai_auth = true`,
     name: "Baidu Qianfan Coding Plan",
     family: "baidu-qianfan",
     planKey: "codingPlan",
-    websiteUrl: "https://cloud.baidu.com/product/qianfan_modelbuilder",
-    apiKeyUrl:
-      "https://console.bce.baidu.com/qianfan/ais/console/applicationConsole/application",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["Baidu Qianfan"],
+    ...codexEndpoint(
       "qianfan_coding",
       "https://qianfan.baidubce.com/v2/coding",
       "qianfan-code-latest",
     ),
-    endpointCandidates: ["https://qianfan.baidubce.com/v2/coding"],
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
       // 两态（2026-08-15 盘点）：千帆 v2 官方 thinking:{type:enabled/disabled}
       // 覆盖 Coding Plan 主力六模型，官方 OpenCode 接入文档在 /v2/coding 上
       // 对 minimax-m2.5/glm-5/kimi-k2.5 照发该字段。⚠️别名固有缺陷：控制台把
       // qianfan-code-latest 解析到 ernie-4.5-turbo 时 none 不会真关思考
-      {
-        model: "qianfan-code-latest",
-        displayName: "Qianfan Code Latest",
-        contextWindow: 131072,
-        reasoningLevels: ["none", "high"],
-      },
+      catalogEntry("qianfan-code-latest", "Qianfan Code Latest", 131072, reasoning(["none", "high"])),
     ]),
     // 千帆 v2 Chat API 官方顶层参数（与智谱同形态）；平台对不支持的参数
     // "忽略不报错"（官方多处明载），别名解析到非清单模型时只失效不 400
@@ -2082,15 +1576,12 @@ requires_openai_auth = true`,
     name: "Baidu Qianfan Token Plan",
     family: "baidu-qianfan",
     planKey: "tokenPlan",
-    websiteUrl: "https://cloud.baidu.com/product/codingplan.html",
-    apiKeyUrl: "https://console.bce.baidu.com/qianfan/resource/token-plan",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["Baidu Qianfan Token Plan"],
+    ...codexEndpoint(
       "qianfan_tokenplan",
       "https://qianfan.baidubce.com/v2/tokenplan/personal",
       "deepseek-v4-flash",
     ),
-    endpointCandidates: ["https://qianfan.baidubce.com/v2/tokenplan/personal"],
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
       // 阵容与排序=Token Plan 个人版文档（2026-08-14 版）；ernie-5.1 官方
@@ -2158,9 +1649,7 @@ requires_openai_auth = true`,
     name: "千问AI平台",
     family: "qianwen",
     planKey: "payg",
-    websiteUrl: "https://platform.qianwenai.com/?utm_content=g_20000002971",
-    apiKeyUrl:
-      "https://platform.qianwenai.com/home/api-keys?utm_content=g_20000002972",
+    ...providerLinks["千问AI平台"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "qianwenai",
@@ -2177,37 +1666,28 @@ requires_openai_auth = true`,
     // 套餐，按量付费与 Token Plan 用同一份（qwen3.8 系只收 low/medium/xhigh，
     // 默认 xhigh；无 high 档，勿按常规四档补齐）
     modelCatalog: modelCatalog([
-      {
-        model: "qwen3.8-max",
-        displayName: "Qwen3.8 Max",
-        contextWindow: 983616,
+      catalogEntry("qwen3.8-max", "Qwen3.8 Max", 983616, {
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
+      }),
       // 官方 Responses 支持清单中的开放权重型号（2026-09-15）。模型页
       // model-studio/qwen3-8-2-4t-a95b、qwen3-8-27b：总窗口 1000000、思考模式
       // 最大输入 983616；2.4T 纯文本，27B 支持图片/视频。HF 模型卡：effort
       // low/medium/xhigh（默认 xhigh），2.4T 不可关思考。
       // 仅加入按量平台；可用模型受地域与套餐约束，不复制到 Token Plan。
-      {
-        model: "qwen3.8-2.4t-a95b",
-        displayName: "Qwen3.8 2.4T A95B",
-        contextWindow: 983616,
+      catalogEntry("qwen3.8-2.4t-a95b", "Qwen3.8 2.4T A95B", 983616, {
         inputModalities: ["text"],
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
-      {
-        model: "qwen3.8-27b",
-        displayName: "Qwen3.8 27B",
-        contextWindow: 983616,
+      }),
+      catalogEntry("qwen3.8-27b", "Qwen3.8 27B", 983616, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "qianwenai",
@@ -2217,10 +1697,7 @@ requires_openai_auth = true`,
     name: "千问AI平台 Token Plan",
     family: "qianwen",
     planKey: "tokenPlan",
-    websiteUrl:
-      "https://platform.qianwenai.com/pricing/token-plan?utm_content=g_20000002977",
-    apiKeyUrl:
-      "https://platform.qianwenai.com/home/api-keys?utm_content=g_20000002978",
+    ...providerLinks["千问AI平台 Token Plan"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "qianwenai_token_plan",
@@ -2235,22 +1712,16 @@ requires_openai_auth = true`,
     // 档位与窗口照抄官方 Codex model-catalogs.json（qwen3.8 系只收
     // low/medium/xhigh，默认 xhigh；无 high 档，勿按常规四档补齐）
     modelCatalog: modelCatalog([
-      {
-        model: "qwen3.8-max",
-        displayName: "Qwen3.8 Max",
-        contextWindow: 983616,
+      catalogEntry("qwen3.8-max", "Qwen3.8 Max", 983616, {
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
-      {
-        model: "qwen3.8-flash",
-        displayName: "Qwen3.8 Flash",
-        contextWindow: 983616,
+      }),
+      catalogEntry("qwen3.8-flash", "Qwen3.8 Flash", 983616, {
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "qianwenai",
@@ -2263,8 +1734,7 @@ requires_openai_auth = true`,
     name: "QwenCloud",
     family: "qwencloud",
     planKey: "payg",
-    websiteUrl: "https://home.qwencloud.com/?utm_content=g_20000002974",
-    apiKeyUrl: "https://home.qwencloud.com/api-keys?utm_content=g_20000002975",
+    ...providerLinks["QwenCloud"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "qwencloud",
@@ -2279,51 +1749,36 @@ requires_openai_auth = true`,
     // 档位与窗口照抄官方 Codex model-catalogs.json（qwen3.8 系只收
     // low/medium/xhigh，默认 xhigh；无 high 档，勿按常规四档补齐）
     modelCatalog: modelCatalog([
-      {
-        model: "qwen3.8-max",
-        displayName: "Qwen3.8 Max",
-        contextWindow: 983616,
+      catalogEntry("qwen3.8-max", "Qwen3.8 Max", 983616, {
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
-      {
-        model: "qwen3.8-flash",
-        displayName: "Qwen3.8 Flash",
-        contextWindow: 983616,
+      }),
+      catalogEntry("qwen3.8-flash", "Qwen3.8 Flash", 983616, {
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
-      {
-        model: "qwen3.7-max",
-        displayName: "Qwen3.7 Max",
-        contextWindow: 1000000,
+      }),
+      catalogEntry("qwen3.7-max", "Qwen3.7 Max", 1000000, {
         inputModalities: ["text"],
-      },
+      }),
       // 官方 Responses 支持清单中的开放权重型号（2026-09-15）。模型页
       // model-studio/qwen3-8-2-4t-a95b、qwen3-8-27b：总窗口 1000000、思考模式
       // 最大输入 983616；2.4T 纯文本，27B 支持图片/视频。HF 模型卡：effort
       // low/medium/xhigh（默认 xhigh），2.4T 不可关思考。
       // 仅加入按量平台；可用模型受地域与套餐约束，不复制到 Token Plan。
-      {
-        model: "qwen3.8-2.4t-a95b",
-        displayName: "Qwen3.8 2.4T A95B",
-        contextWindow: 983616,
+      catalogEntry("qwen3.8-2.4t-a95b", "Qwen3.8 2.4T A95B", 983616, {
         inputModalities: ["text"],
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
-      {
-        model: "qwen3.8-27b",
-        displayName: "Qwen3.8 27B",
-        contextWindow: 983616,
+      }),
+      catalogEntry("qwen3.8-27b", "Qwen3.8 27B", 983616, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "qwencloud",
@@ -2333,33 +1788,19 @@ requires_openai_auth = true`,
     name: "QwenCloud For Coding",
     family: "qwencloud",
     planKey: "coding",
-    websiteUrl: "https://www.qwencloud.com",
-    apiKeyUrl: "https://home.qwencloud.com/api-keys",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["QwenCloud For Coding"],
+    ...codexEndpoint(
       "qwencloud_coding",
       "https://coding-intl.dashscope.aliyuncs.com/v1",
       "qwen3.7-plus",
     ),
-    endpointCandidates: ["https://coding-intl.dashscope.aliyuncs.com/v1"],
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
-      {
-        model: "qwen3.7-plus",
-        displayName: "Qwen3.7 Plus",
-        contextWindow: 1000000,
-      },
-      {
-        model: "qwen3.6-plus",
-        displayName: "Qwen3.6 Plus",
-        contextWindow: 1000000,
-      },
-      {
-        model: "qwen3-coder-plus",
-        displayName: "Qwen3 Coder Plus",
-        contextWindow: 131072,
+      catalogEntry("qwen3.7-plus", "Qwen3.7 Plus", 1000000),
+      catalogEntry("qwen3.6-plus", "Qwen3.6 Plus", 1000000),
+      catalogEntry("qwen3-coder-plus", "Qwen3 Coder Plus", 131072, {
         inputModalities: ["text"],
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "qwencloud",
@@ -2369,9 +1810,7 @@ requires_openai_auth = true`,
     name: "QwenCloud Token Plan",
     family: "qwencloud",
     planKey: "tokenPlan",
-    websiteUrl:
-      "https://www.qwencloud.com/pricing/token-plan?utm_content=g_20000002980",
-    apiKeyUrl: "https://home.qwencloud.com/api-keys?utm_content=g_20000002981",
+    ...providerLinks["QwenCloud Token Plan"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "qwencloud_token_plan",
@@ -2386,28 +1825,19 @@ requires_openai_auth = true`,
     // 档位与窗口照抄官方 Codex model-catalogs.json（qwen3.8 系只收
     // low/medium/xhigh，默认 xhigh；无 high 档，勿按常规四档补齐）
     modelCatalog: modelCatalog([
-      {
-        model: "qwen3.8-max",
-        displayName: "Qwen3.8 Max",
-        contextWindow: 983616,
+      catalogEntry("qwen3.8-max", "Qwen3.8 Max", 983616, {
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
-      {
-        model: "qwen3.8-flash",
-        displayName: "Qwen3.8 Flash",
-        contextWindow: 983616,
+      }),
+      catalogEntry("qwen3.8-flash", "Qwen3.8 Flash", 983616, {
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "xhigh"],
         defaultReasoningLevel: "xhigh",
-      },
-      {
-        model: "qwen3.7-max",
-        displayName: "Qwen3.7 Max",
-        contextWindow: 1000000,
+      }),
+      catalogEntry("qwen3.7-max", "Qwen3.7 Max", 1000000, {
         inputModalities: ["text"],
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "qwencloud",
@@ -2488,15 +1918,12 @@ requires_openai_auth = true`,
     family: "tencent",
     planKey: "tokenPlan",
     regionKey: "cn",
-    websiteUrl: "https://cloud.tencent.com/product/tokenhub",
-    apiKeyUrl: "https://console.cloud.tencent.com/tokenhub/tokenplan",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["Tencent Token Plan"],
+    ...codexEndpoint(
       "tencent_token_plan",
       "https://api.lkeap.cloud.tencent.com/plan/v3",
       "tc-code-latest",
     ),
-    endpointCandidates: ["https://api.lkeap.cloud.tencent.com/plan/v3"],
     // Token Plan 仅提供 Chat Completions；Codex 需要本地路由转换
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
@@ -2513,52 +1940,15 @@ requires_openai_auth = true`,
         contextWindow: 196608,
         reasoningLevels: ["none", "high"],
       },
-      {
-        model: "deepseek-v4-flash-202605",
-        displayName: "DeepSeek V4 Flash",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "minimax-m2.7",
-        displayName: "MiniMax M2.7",
-        contextWindow: 200000,
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "glm-5",
-        displayName: "GLM-5",
-        contextWindow: 200000,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "glm-5.1",
-        displayName: "GLM-5.1",
-        contextWindow: 200000,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "glm-5.2",
-        displayName: "GLM-5.2",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
+      catalogEntry("deepseek-v4-flash-202605", "DeepSeek V4 Flash", 1048576, reasoning(["none", "high"])),
+      catalogEntry("minimax-m2.7", "MiniMax M2.7", 200000, reasoning(["high"])),
+      catalogEntry("glm-5", "GLM-5", 200000, reasoning(["none", "high"])),
+      catalogEntry("glm-5.1", "GLM-5.1", 200000, reasoning(["none", "high"])),
+      catalogEntry("glm-5.2", "GLM-5.2", 1048576, reasoning(["none", "high"])),
       // Hy Token Plan 系列（与通用系列共用端点与 Key）；hy3-preview
       // 调用自动路由至 hy3（官方公告）；纯文本（1823/136956 名单无 hy3）
-      {
-        model: "hy3",
-        displayName: "Hy3",
-        contextWindow: 256000,
-        inputModalities: ["text"],
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "hy3-preview",
-        displayName: "Hy3 Preview",
-        contextWindow: 256000,
-        inputModalities: ["text"],
-        reasoningLevels: ["none", "high"],
-      },
+      catalogEntry("hy3", "Hy3", 256000, reasoning(["none", "high"], ["text"])),
+      catalogEntry("hy3-preview", "Hy3 Preview", 256000, reasoning(["none", "high"], ["text"])),
     ]),
     // 真 Key 实测（2026-08-31）：thinking 参数在 /plan 端点真实生效
     // （开/关均验证，thinking 文档 1300/80637 覆盖 /plan）；reasoning_effort
@@ -2586,15 +1976,12 @@ requires_openai_auth = true`,
     family: "tencent",
     planKey: "tokenPlan",
     regionKey: "intl",
-    websiteUrl: "https://www.tencentcloud.com/products/tokenhub",
-    apiKeyUrl: "https://console.tencentcloud.com/tokenhub/tokenplan",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["Tencent Token Plan (Intl)"],
+    ...codexEndpoint(
       "tencent_token_plan_intl",
       "https://tokenhub-intl.tencentcloudmaas.com/plan/v3",
       "auto",
     ),
-    endpointCandidates: ["https://tokenhub-intl.tencentcloudmaas.com/plan/v3"],
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
       // 思考档位真 Key 实测（2026-08-31）：INTL auto 的 thinking 开关真实
@@ -2607,30 +1994,10 @@ requires_openai_auth = true`,
         contextWindow: 196608,
         reasoningLevels: ["none", "high"],
       },
-      {
-        model: "glm-5.2",
-        displayName: "GLM-5.2",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "kimi-k2.6",
-        displayName: "Kimi K2.6",
-        contextWindow: 262144,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "deepseek-v4-flash-202605",
-        displayName: "DeepSeek V4 Flash",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "minimax-m3",
-        displayName: "MiniMax M3",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
+      catalogEntry("glm-5.2", "GLM-5.2", 1048576, reasoning(["none", "high"])),
+      catalogEntry("kimi-k2.6", "Kimi K2.6", 262144, reasoning(["none", "high"])),
+      catalogEntry("deepseek-v4-flash-202605", "DeepSeek V4 Flash", 1048576, reasoning(["none", "high"])),
+      catalogEntry("minimax-m3", "MiniMax M3", 1048576, reasoning(["none", "high"])),
     ]),
     // thinking/reasoning_effort 实测同国内个人版（全模型容忍、开关生效）
     codexChatReasoning: {
@@ -2653,8 +2020,7 @@ requires_openai_auth = true`,
     family: "tencent",
     planKey: "enterprisePro",
     regionKey: "cn",
-    websiteUrl: "https://cloud.tencent.com/product/tokenhub",
-    apiKeyUrl: "https://console.cloud.tencent.com/tokenhub/tokenplan-e",
+    ...providerLinks["Tencent Token Plan Enterprise Pro"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "tencent_token_plan_enterprise_pro",
@@ -2698,54 +2064,14 @@ requires_openai_auth = true`,
         // 未发现无参默认值证据），按预算套餐取向选 high
         defaultReasoningLevel: "high",
       },
-      {
-        model: "glm-5.2",
-        displayName: "GLM-5.2",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "glm-5",
-        displayName: "GLM-5",
-        contextWindow: 200000,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "glm-5.1",
-        displayName: "GLM-5.1",
-        contextWindow: 200000,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "glm-5-turbo",
-        displayName: "GLM-5 Turbo",
-        contextWindow: 200000,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "kimi-k2.7-code",
-        displayName: "Kimi K2.7 Code",
-        contextWindow: 262144,
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "kimi-k2.7-code-highspeed",
-        displayName: "Kimi K2.7 Code HighSpeed",
-        contextWindow: 262144,
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "kimi-k2.6",
-        displayName: "Kimi K2.6",
-        contextWindow: 262144,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "minimax-m3",
-        displayName: "MiniMax M3",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
+      catalogEntry("glm-5.2", "GLM-5.2", 1048576, reasoning(["none", "high"])),
+      catalogEntry("glm-5", "GLM-5", 200000, reasoning(["none", "high"])),
+      catalogEntry("glm-5.1", "GLM-5.1", 200000, reasoning(["none", "high"])),
+      catalogEntry("glm-5-turbo", "GLM-5 Turbo", 200000, reasoning(["none", "high"])),
+      catalogEntry("kimi-k2.7-code", "Kimi K2.7 Code", 262144, reasoning(["high"])),
+      catalogEntry("kimi-k2.7-code-highspeed", "Kimi K2.7 Code HighSpeed", 262144, reasoning(["high"])),
+      catalogEntry("kimi-k2.6", "Kimi K2.6", 262144, reasoning(["none", "high"])),
+      catalogEntry("minimax-m3", "MiniMax M3", 1048576, reasoning(["none", "high"])),
       {
         // 腾讯 Token Plan 托管的 DeepSeek V4 是纯文本部署（套餐清单 2026-09-10 版模态=文本；vision-exp 未入本预设），
         // 与官方端点把 v4-flash 路由到识图的 V4.1 Flash 不同——显式声明纯文本，勿依赖全局名单（#7283 follow-up）
@@ -2755,20 +2081,14 @@ requires_openai_auth = true`,
         reasoningLevels: ["none", "high"],
         inputModalities: ["text"],
       },
-      {
-        model: "deepseek-v4-flash-0731",
-        displayName: "DeepSeek V4 Flash 0731 GA",
-        contextWindow: 1048576,
+      catalogEntry("deepseek-v4-flash-0731", "DeepSeek V4 Flash 0731 GA", 1048576, {
         reasoningLevels: ["none", "high"],
         inputModalities: ["text"],
-      },
-      {
-        model: "deepseek-v4-flash-202605",
-        displayName: "DeepSeek V4 Flash Official",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("deepseek-v4-flash-202605", "DeepSeek V4 Flash Official", 1048576, {
         reasoningLevels: ["none", "high"],
         inputModalities: ["text"],
-      },
+      }),
     ]),
     // reasoning_effort 默认 high 全模型实测容忍；glm-5.3 的 medium/xhigh
     // 会 400，档位值域已由各模型 reasoningLevels 限定为实测安全集
@@ -2790,8 +2110,7 @@ requires_openai_auth = true`,
     family: "tencent",
     planKey: "enterprisePro",
     regionKey: "intl",
-    websiteUrl: "https://www.tencentcloud.com/products/tokenhub",
-    apiKeyUrl: "https://console.tencentcloud.com/tokenhub/tokenplan-e",
+    ...providerLinks["Tencent Token Plan Enterprise Pro (Intl)"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "tencent_token_plan_enterprise_pro_intl",
@@ -2833,30 +2152,10 @@ requires_openai_auth = true`,
         // 未发现无参默认值证据），按预算套餐取向选 high
         defaultReasoningLevel: "high",
       },
-      {
-        model: "glm-5.2",
-        displayName: "GLM-5.2",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "minimax-m3",
-        displayName: "MiniMax M3",
-        contextWindow: 1048576,
-        reasoningLevels: ["none", "high"],
-      },
-      {
-        model: "kimi-k2.7-code",
-        displayName: "Kimi K2.7 Code",
-        contextWindow: 262144,
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "kimi-k2.7-code-highspeed",
-        displayName: "Kimi K2.7 Code HighSpeed",
-        contextWindow: 262144,
-        reasoningLevels: ["high"],
-      },
+      catalogEntry("glm-5.2", "GLM-5.2", 1048576, reasoning(["none", "high"])),
+      catalogEntry("minimax-m3", "MiniMax M3", 1048576, reasoning(["none", "high"])),
+      catalogEntry("kimi-k2.7-code", "Kimi K2.7 Code", 262144, reasoning(["high"])),
+      catalogEntry("kimi-k2.7-code-highspeed", "Kimi K2.7 Code HighSpeed", 262144, reasoning(["high"])),
       {
         // 同国内版：腾讯托管 DeepSeek V4 纯文本，显式声明勿依赖全局名单（#7283 follow-up）
         model: "deepseek-v4-flash",
@@ -2865,20 +2164,14 @@ requires_openai_auth = true`,
         reasoningLevels: ["none", "high"],
         inputModalities: ["text"],
       },
-      {
-        model: "deepseek-v4-flash-0731",
-        displayName: "DeepSeek V4 Flash 0731 GA",
-        contextWindow: 1048576,
+      catalogEntry("deepseek-v4-flash-0731", "DeepSeek V4 Flash 0731 GA", 1048576, {
         reasoningLevels: ["none", "high"],
         inputModalities: ["text"],
-      },
-      {
-        model: "deepseek-v4-flash-202605",
-        displayName: "DeepSeek V4 Flash Official",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("deepseek-v4-flash-202605", "DeepSeek V4 Flash Official", 1048576, {
         reasoningLevels: ["none", "high"],
         inputModalities: ["text"],
-      },
+      }),
     ]),
     // reasoning_effort 默认 high 全模型实测容忍；同国内企业专业版
     codexChatReasoning: {
@@ -2899,8 +2192,7 @@ requires_openai_auth = true`,
     family: "tencent",
     planKey: "enterpriseLite",
     regionKey: "cn",
-    websiteUrl: "https://cloud.tencent.com/product/tokenhub",
-    apiKeyUrl: "https://console.cloud.tencent.com/tokenhub/tokenplan-e",
+    ...providerLinks["Tencent Token Plan Enterprise Pro"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "tencent_token_plan_enterprise_lite",
@@ -2947,8 +2239,7 @@ requires_openai_auth = true`,
     family: "tencent",
     planKey: "enterpriseLite",
     regionKey: "intl",
-    websiteUrl: "https://www.tencentcloud.com/products/tokenhub",
-    apiKeyUrl: "https://console.tencentcloud.com/tokenhub/tokenplan-e",
+    ...providerLinks["Tencent Token Plan Enterprise Pro (Intl)"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "tencent_token_plan_enterprise_lite_intl",
@@ -3016,8 +2307,7 @@ requires_openai_auth = true`,
     family: "stepfun",
     planKey: "payg",
     regionKey: "intl",
-    websiteUrl: "https://platform.stepfun.ai",
-    apiKeyUrl: "https://platform.stepfun.ai/interface-key",
+    ...providerLinks["StepFun API en"],
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "stepfun_api_en",
@@ -3037,15 +2327,8 @@ requires_openai_auth = true`,
     family: "stepfun",
     planKey: "stepPlan",
     regionKey: "cn",
-    websiteUrl: "https://platform.stepfun.com/step-plan",
-    apiKeyUrl: "https://platform.stepfun.com/interface-key",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "stepfun",
-      "https://api.stepfun.com/step_plan/v1",
-      "step-3.7-flash",
-    ),
-    endpointCandidates: ["https://api.stepfun.com/step_plan/v1"],
+    ...providerLinks["StepFun"],
+    ...codexEndpoint("stepfun", "https://api.stepfun.com/step_plan/v1", "step-3.7-flash"),
     apiFormat: "openai_chat",
     modelCatalog: stepFunModels(),
     category: "cn_official",
@@ -3057,15 +2340,8 @@ requires_openai_auth = true`,
     family: "stepfun",
     planKey: "stepPlan",
     regionKey: "intl",
-    websiteUrl: "https://platform.stepfun.ai/step-plan",
-    apiKeyUrl: "https://platform.stepfun.ai/interface-key",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "stepfun_en",
-      "https://api.stepfun.ai/step_plan/v1",
-      "step-3.7-flash",
-    ),
-    endpointCandidates: ["https://api.stepfun.ai/step_plan/v1"],
+    ...providerLinks["StepFun en"],
+    ...codexEndpoint("stepfun_en", "https://api.stepfun.ai/step_plan/v1", "step-3.7-flash"),
     apiFormat: "openai_chat",
     modelCatalog: stepFunModels(),
     category: "cn_official",
@@ -3073,16 +2349,8 @@ requires_openai_auth = true`,
     iconColor: "#16D6D2",
   },
   {
-    name: "ModelScope",
-    websiteUrl: "https://modelscope.cn",
-    apiKeyUrl: "https://modelscope.cn/my/myaccesstoken",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "modelscope",
-      "https://api-inference.modelscope.cn/v1",
-      "ZhipuAI/GLM-5.2",
-    ),
-    endpointCandidates: ["https://api-inference.modelscope.cn/v1"],
+    ...namedProvider("ModelScope"),
+    ...codexEndpoint("modelscope", "https://api-inference.modelscope.cn/v1", "ZhipuAI/GLM-5.2"),
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
       {
@@ -3114,18 +2382,12 @@ requires_openai_auth = true`,
     name: "StreamLake",
     family: "streamlake",
     regionKey: "cn",
-    websiteUrl: "https://www.streamlake.com",
-    apiKeyUrl:
-      "https://console.streamlake.com/console/wanqing/api-key?channel=ccswitch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["StreamLake"],
+    ...codexEndpoint(
       "streamlake",
       "https://wanqing.streamlakeapi.com/api/gateway/v1/endpoints",
       "kat-coder-pro-v2.5",
     ),
-    endpointCandidates: [
-      "https://wanqing.streamlakeapi.com/api/gateway/v1/endpoints",
-    ],
     // 万擎「Responses API 协议」与 Chat 共用按量 base（/api/gateway/v1/endpoints），
     // 原生 Responses，无需路由接管转换。模型 ID 照抄官方 KwaiKAT 接入指南的
     // kat-coder-pro-v2.5（公共推理点，免建 ep-）；订阅 Coding Plan 改用 /api/gateway/coding/v1
@@ -3139,17 +2401,12 @@ requires_openai_auth = true`,
     name: "StreamLake en",
     family: "streamlake",
     regionKey: "intl",
-    websiteUrl: "https://console.streamlake.ai",
-    apiKeyUrl: "https://console.streamlake.ai/console/api-key?channel=ccswitch",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["StreamLake en"],
+    ...codexEndpoint(
       "streamlake_en",
       "https://vanchin.streamlake.ai/api/gateway/v1/endpoints",
       "kat-coder-pro-v2.5",
     ),
-    endpointCandidates: [
-      "https://vanchin.streamlake.ai/api/gateway/v1/endpoints",
-    ],
     // 国际站接入形态同国内版
     apiFormat: "openai_responses",
     modelCatalog: streamLakeModels(),
@@ -3157,16 +2414,8 @@ requires_openai_auth = true`,
     icon: "streamlake",
   },
   {
-    name: "Longcat",
-    websiteUrl: "https://longcat.chat/platform",
-    apiKeyUrl: "https://longcat.chat/platform/api_keys",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "longcat",
-      "https://api.longcat.chat/openai/v1",
-      "LongCat-2.0",
-    ),
-    endpointCandidates: ["https://api.longcat.chat/openai/v1"],
+    ...namedProvider("Longcat"),
+    ...codexEndpoint("longcat", "https://api.longcat.chat/openai/v1", "LongCat-2.0"),
     // 美团 LongCat 官方 Codex 文档用 wire_api=responses 对自家 base_url，原生 Responses，无需路由接管转换
     apiFormat: "openai_responses",
     // 无官方 catalog：合成 MiMo 式（shell_command 编辑、不发 freeform apply_patch）。
@@ -3187,17 +2436,8 @@ requires_openai_auth = true`,
     iconColor: "#29E154",
   },
   {
-    name: "TeleAI",
-    websiteUrl: "https://www.teleai.com.cn",
-    apiKeyUrl:
-      "https://console.teleai.com.cn/model-service-web/system-management/api-key",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "teleai",
-      "https://api-maas.teleai.com.cn/v1",
-      "Xing4.1-Preview",
-    ),
-    endpointCandidates: ["https://api-maas.teleai.com.cn/v1"],
+    ...namedProvider("TeleAI"),
+    ...codexEndpoint("teleai", "https://api-maas.teleai.com.cn/v1", "Xing4.1-Preview"),
     // 天翼 AI 官方 Codex 文档用 wire_api=responses 对自家 /v1，原生 Responses，无需路由转换
     apiFormat: "openai_responses",
     modelCatalog: modelCatalog([
@@ -3218,15 +2458,8 @@ requires_openai_auth = true`,
     name: "MiniMax",
     family: "minimax",
     regionKey: "cn",
-    websiteUrl: "https://platform.minimax.cn",
-    apiKeyUrl: "https://platform.minimax.cn/subscribe/token-plan",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "minimax",
-      "https://api.minimax.cn/v1",
-      "MiniMax-M3.1-Flash",
-    ),
-    endpointCandidates: ["https://api.minimax.cn/v1"],
+    ...providerLinks["MiniMax"],
+    ...codexEndpoint("minimax", "https://api.minimax.cn/v1", "MiniMax-M3.1-Flash"),
     // MiniMax 官方 API 参考已列 /v1/responses 为正式端点（CN/intl 双区，POST /v1/responses），原生 Responses，无需路由接管转换
     apiFormat: "openai_responses",
     // 官方 Codex catalog（platform.minimax.cn/docs/token-plan/codex）：
@@ -3247,15 +2480,8 @@ requires_openai_auth = true`,
     name: "MiniMax en",
     family: "minimax",
     regionKey: "intl",
-    websiteUrl: "https://platform.minimax.io",
-    apiKeyUrl: "https://platform.minimax.io/subscribe/coding-plan",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "minimax_en",
-      "https://api.minimax.io/v1",
-      "MiniMax-M3.1-Flash",
-    ),
-    endpointCandidates: ["https://api.minimax.io/v1"],
+    ...providerLinks["MiniMax en"],
+    ...codexEndpoint("minimax_en", "https://api.minimax.io/v1", "MiniMax-M3.1-Flash"),
     // MiniMax 官方 API 参考已列 /v1/responses 为正式端点（CN/intl 双区，POST /v1/responses），原生 Responses，无需路由接管转换
     apiFormat: "openai_responses",
     // 官方 Codex catalog（platform.minimax.io/docs/token-plan/codex）：
@@ -3301,23 +2527,11 @@ requires_openai_auth = true`,
     icon: "astron",
   },
   {
-    name: "BaiLing",
-    websiteUrl: "https://developer.ant-ling.com/zh-CN/docs/",
-    apiKeyUrl: "https://chat.ant-ling.com/open",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "bailing",
-      "https://api.ant-ling.com/v1",
-      "Ling-2.6-1T",
-    ),
-    endpointCandidates: ["https://api.ant-ling.com/v1"],
+    ...namedProvider("BaiLing"),
+    ...codexEndpoint("bailing", "https://api.ant-ling.com/v1", "Ling-2.6-1T"),
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
-      {
-        model: "Ling-2.6-1T",
-        displayName: "Ling-2.6-1T",
-        contextWindow: 262144,
-      },
+      catalogEntry("Ling-2.6-1T", "Ling-2.6-1T", 262144),
     ]),
     category: "cn_official",
     icon: "bailing",
@@ -3326,15 +2540,8 @@ requires_openai_auth = true`,
     name: "Xiaomi MiMo",
     family: "xiaomi-mimo",
     planKey: "payg",
-    websiteUrl: "https://platform.xiaomimimo.com",
-    apiKeyUrl: "https://platform.xiaomimimo.com/#/console/api-keys",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "xiaomi_mimo",
-      "https://api.xiaomimimo.com/v1",
-      "mimo-v2.6-pro",
-    ),
-    endpointCandidates: ["https://api.xiaomimimo.com/v1"],
+    ...providerLinks["Xiaomi MiMo"],
+    ...codexEndpoint("xiaomi_mimo", "https://api.xiaomimimo.com/v1", "mimo-v2.6-pro"),
     // 小米 MiMo 官方 Codex 文档已声明原生支持 Responses API（wire_api=responses 对自家 base_url），无需路由接管转换
     apiFormat: "openai_responses",
     // 官方目录 2026-09-23 起改为四档（none/low/medium/high）、默认 low。
@@ -3380,15 +2587,12 @@ requires_openai_auth = true`,
     name: "Xiaomi MiMo Token Plan (China)",
     family: "xiaomi-mimo",
     planKey: "tokenPlan",
-    websiteUrl: "https://platform.xiaomimimo.com/#/token-plan",
-    apiKeyUrl: "https://platform.xiaomimimo.com/#/console/plan-manage",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...providerLinks["Xiaomi MiMo Token Plan (China)"],
+    ...codexEndpoint(
       "xiaomi_mimo_token_plan",
       "https://token-plan-cn.xiaomimimo.com/v1",
       "mimo-v2.6-pro",
     ),
-    endpointCandidates: ["https://token-plan-cn.xiaomimimo.com/v1"],
     // 小米 MiMo 官方 Codex 文档已声明原生支持 Responses API（wire_api=responses 对自家 base_url），无需路由接管转换
     apiFormat: "openai_responses",
     // 官方目录 2026-09-23 起改为四档（none/low/medium/high）、默认 low。
@@ -3421,16 +2625,8 @@ requires_openai_auth = true`,
     iconColor: "#000000",
   },
   {
-    name: "Baseten",
-    websiteUrl: "https://www.baseten.co",
-    apiKeyUrl: "https://app.baseten.co/settings/api_keys",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "baseten",
-      "https://inference.baseten.co/v1",
-      "zai-org/GLM-5.3",
-    ),
-    endpointCandidates: ["https://inference.baseten.co/v1"],
+    ...namedProvider("Baseten"),
+    ...codexEndpoint("baseten", "https://inference.baseten.co/v1", "zai-org/GLM-5.3"),
     // 只有 /v1/chat/completions 与 beta 的 /v1/messages，文档与 OpenAPI 都没有
     // /v1/responses（docs.baseten.co/development/model-apis/overview，
     // 2026-10-14 核对），走本地路由转 Chat
@@ -3439,49 +2635,34 @@ requires_openai_auth = true`,
       // 档位来源：https://docs.baseten.co/inference/model-apis/reasoning
       //（2026-10-14）。GLM-5.3 系列平台声明 none/low/high/max，但注明 none 按
       // low 处理（假关），故不列 none；首行 = 默认模型，须与 config 的 model 一致
-      {
-        model: "zai-org/GLM-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1048576,
+      catalogEntry("zai-org/GLM-5.3", "GLM-5.3", 1048576, {
         inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
+      }),
       // Kimi K3：API 不传 effort 时默认 max；显式 high，与 config.toml 一致
-      {
-        model: "moonshotai/Kimi-K3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
+      catalogEntry("moonshotai/Kimi-K3", "Kimi K3", 1048576, {
         inputModalities: ["text", "image"],
         reasoningLevels: ["none", "low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
-      {
-        model: "zai-org/GLM-5.3-Flash",
-        displayName: "GLM-5.3 Flash",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("zai-org/GLM-5.3-Flash", "GLM-5.3 Flash", 1048576, {
         inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
+      }),
       // V4.1 Flash 不支持 low（传了按默认档处理）；1017 是 2026-10-17 的新版
       //（models.dev baseten，1M 窗口）
-      {
-        model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-        displayName: "DeepSeek V4.1 Flash 1017",
-        contextWindow: 1048576,
+      catalogEntry("deepseek-ai/DeepSeek-V4.1-Flash-1017", "DeepSeek V4.1 Flash 1017", 1048576, {
         inputModalities: ["text", "image"],
         reasoningLevels: ["none", "high", "max"],
         defaultReasoningLevel: "high",
-      },
-      {
-        model: "zai-org/GLM-5.3-Fast",
-        displayName: "GLM-5.3 Fast",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("zai-org/GLM-5.3-Fast", "GLM-5.3 Fast", 1048576, {
         inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
+      }),
     ]),
     // 思考开关是嵌套的 chat_template_args.enable_thinking，与顶层
     // enable_thinking 对不上，不声明开关；effort 按 OpenAPI 枚举
@@ -3498,27 +2679,13 @@ requires_openai_auth = true`,
     icon: "baseten",
   },
   {
-    name: "Novita AI",
-    websiteUrl: "https://novita.ai",
-    apiKeyUrl: "https://novita.ai",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "novita",
-      "https://api.novita.ai/openai/v1",
-      "zai-org/glm-5.3",
-    ),
-    endpointCandidates: ["https://api.novita.ai/openai/v1"],
+    ...namedProvider("Novita AI"),
+    ...codexEndpoint("novita", "https://api.novita.ai/openai/v1", "zai-org/glm-5.3"),
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
       // 官方可用目录（2026-09-10）：https://api.novita.ai/openai/v1/models
       // GLM-5.3 为 text-only、1M；平台未逐模型确认 enable_thinking/effort。
-      {
-        model: "zai-org/glm-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
+      catalogEntry("zai-org/glm-5.3", "GLM-5.3", 1048576, reasoning(["high"], ["text"])),
     ]),
     // 不沿用旧模型的开关推断；保留显式覆盖，阻止按模型名注入原厂参数。
     codexChatReasoning: {
@@ -3536,9 +2703,7 @@ requires_openai_auth = true`,
     name: "xAI (Grok)",
     websiteUrl: "https://x.ai/api",
     apiKeyUrl: "https://console.x.ai",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig("xai", "https://api.x.ai/v1", "grok-4.7"),
-    endpointCandidates: ["https://api.x.ai/v1"],
+    ...codexEndpoint("xai", "https://api.x.ai/v1", "grok-4.7"),
     // xAI 官方以 /v1/responses 为一等端点（docs.x.ai api-reference）：Codex 硬依赖的
     // store:false / include=["reasoning.encrypted_content"] / reasoning effort 均支持，
     // 原生 Responses，无需路由接管转换
@@ -3546,15 +2711,12 @@ requires_openai_auth = true`,
     modelCatalog: modelCatalog([
       // https://docs.x.ai/developers/models/grok-4.7（2026-09-23 收录；
       // 2026-11-03 复核：官方默认 effort=high，子集最高档为 xhigh → 显式声明）
-      {
-        model: "grok-4.7",
-        displayName: "Grok 4.7",
-        contextWindow: 500000,
+      catalogEntry("grok-4.7", "Grok 4.7", 500000, {
         supportsParallelToolCalls: true,
         inputModalities: ["text", "image"],
         reasoningLevels: ["low", "medium", "high", "xhigh"],
         defaultReasoningLevel: "high",
-      },
+      }),
       {
         model: "grok-4.5",
         displayName: "Grok 4.5",
@@ -3590,15 +2752,12 @@ requires_openai_auth = true`,
     requiresOAuth: true,
     modelCatalog: modelCatalog([
       // 同 API-key 条目（docs.x.ai 2026-11-03 复核：官方默认 effort=high）
-      {
-        model: "grok-4.7",
-        displayName: "Grok 4.7",
-        contextWindow: 500000,
+      catalogEntry("grok-4.7", "Grok 4.7", 500000, {
         supportsParallelToolCalls: true,
         inputModalities: ["text", "image"],
         reasoningLevels: ["low", "medium", "high", "xhigh"],
         defaultReasoningLevel: "high",
-      },
+      }),
       {
         model: "grok-4.5",
         displayName: "Grok 4.5",
@@ -3619,16 +2778,8 @@ requires_openai_auth = true`,
     iconColor: "#000000",
   },
   {
-    name: "Nvidia",
-    websiteUrl: "https://build.nvidia.com",
-    apiKeyUrl: "https://build.nvidia.com/settings/api-keys",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "nvidia",
-      "https://integrate.api.nvidia.com/v1",
-      "moonshotai/kimi-k2.6",
-    ),
-    endpointCandidates: ["https://integrate.api.nvidia.com/v1"],
+    ...namedProvider("Nvidia"),
+    ...codexEndpoint("nvidia", "https://integrate.api.nvidia.com/v1", "moonshotai/kimi-k2.6"),
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
       {
@@ -3645,9 +2796,7 @@ requires_openai_auth = true`,
     iconColor: "#000000",
   },
   {
-    name: "Ollama Cloud",
-    websiteUrl: "https://ollama.com",
-    apiKeyUrl: "https://ollama.com/settings/keys",
+    ...namedProvider("Ollama Cloud"),
     auth: generateThirdPartyAuth(""),
     // 官方 OpenAI 兼容文档（docs.ollama.com/api/openai-compatibility，
     // 2026-10-14 核对）：云端 base 为 https://ollama.com/v1，/v1/responses
@@ -3668,34 +2817,20 @@ requires_openai_auth = true`,
     // config 的 model_reasoning_effort = "high" 一致，无需 defaultReasoningLevel。
     // minimax-m3 平台未声明档位，不收。首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "glm-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "glm-5.3-flash",
-        displayName: "GLM-5.3-Flash",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "kimi-k3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "deepseek-v4.1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
+      catalogEntry("glm-5.3", "GLM-5.3", 1048576, reasoning(["low", "high", "max"], ["text"])),
+      catalogEntry(
+        "glm-5.3-flash",
+        "GLM-5.3-Flash",
+        1048576,
+        reasoning(["low", "high", "max"], ["text", "image"]),
+      ),
+      catalogEntry("kimi-k3", "Kimi K3", 1048576, reasoning(["low", "high", "max"], ["text", "image"])),
+      catalogEntry(
+        "deepseek-v4.1-flash",
+        "DeepSeek V4.1 Flash",
+        1048576,
+        reasoning(["low", "high", "max"], ["text", "image"]),
+      ),
     ]),
     category: "cloud_provider",
     icon: "ollama",
@@ -3731,30 +2866,21 @@ requires_openai_auth = true`,
     // none 映射为关、其余档位映射为开，故两态。都含 high，沿用模板默认 high。
     // 首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "gpt-oss:20b",
-        displayName: "GPT-OSS 20B",
-        contextWindow: 131072,
+      catalogEntry("gpt-oss:20b", "GPT-OSS 20B", 131072, {
         inputModalities: ["text"],
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "high"],
-      },
-      {
-        model: "gpt-oss:120b",
-        displayName: "GPT-OSS 120B",
-        contextWindow: 131072,
+      }),
+      catalogEntry("gpt-oss:120b", "GPT-OSS 120B", 131072, {
         inputModalities: ["text"],
         supportsParallelToolCalls: false,
         reasoningLevels: ["low", "medium", "high"],
-      },
-      {
-        model: "qwen3.5",
-        displayName: "Qwen3.5",
-        contextWindow: 262144,
+      }),
+      catalogEntry("qwen3.5", "Qwen3.5", 262144, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: false,
         reasoningLevels: ["none", "high"],
-      },
+      }),
     ]),
     category: "local",
     icon: "ollama",
@@ -3790,13 +2916,12 @@ requires_openai_auth = true`,
     // v0.3.29），含 high，沿用模板默认 high。首行 = 默认模型，须与 config 的
     // model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "openai/gpt-oss-20b",
-        displayName: "GPT-OSS 20B",
-        contextWindow: 131072,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "medium", "high"],
-      },
+      catalogEntry(
+        "openai/gpt-oss-20b",
+        "GPT-OSS 20B",
+        131072,
+        reasoning(["low", "medium", "high"], ["text"]),
+      ),
     ]),
     category: "local",
     icon: "lmstudio",
@@ -3835,13 +2960,12 @@ requires_openai_auth = true`,
     // 本地实际窗口受 -c / --fit / -np 限制（以 /v1/models 的 meta.n_ctx 为准），
     // 更小时一起调小。首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "ggml-org/Qwen3-Coder-30B-A3B-Instruct-Q8_0-GGUF",
-        displayName: "Qwen3-Coder 30B A3B",
-        contextWindow: 262144,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
+      catalogEntry(
+        "ggml-org/Qwen3-Coder-30B-A3B-Instruct-Q8_0-GGUF",
+        "Qwen3-Coder 30B A3B",
+        262144,
+        reasoning(["high"], ["text"]),
+      ),
     ]),
     category: "local",
     icon: "llamacpp",
@@ -3883,21 +3007,18 @@ requires_openai_auth = true`,
     // 原生值，本地实际窗口受 --max-model-len 限制，更小时一起调小。首行 = 默认
     // 模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "Qwen/Qwen3.6-27B",
-        displayName: "Qwen3.6 27B",
-        contextWindow: 262144,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["none", "high"],
-      },
+      catalogEntry(
+        "Qwen/Qwen3.6-27B",
+        "Qwen3.6 27B",
+        262144,
+        reasoning(["none", "high"], ["text", "image"]),
+      ),
     ]),
     category: "local",
     icon: "vllm",
   },
   {
-    name: "Meta Model API",
-    websiteUrl: "https://dev.meta.ai",
-    apiKeyUrl: "https://dev.meta.ai",
+    ...namedProvider("Meta Model API"),
     auth: generateThirdPartyAuth(""),
     // 官方 Codex 接入文档（dev.meta.ai/docs/coding-agents.md，2026-10-14 核对）：
     // wire_api = "responses"，base 带 /v1，Bearer，默认 effort high
@@ -3917,30 +3038,22 @@ requires_openai_auth = true`,
     // model_reasoning_effort = "high" 一致，无需 defaultReasoningLevel。
     // 首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "muse-wonder-1.0",
-        displayName: "Muse Wonder 1.0",
-        contextWindow: 1048576,
+      catalogEntry("muse-wonder-1.0", "Muse Wonder 1.0", 1048576, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["minimal", "low", "medium", "high", "xhigh", "max"],
-      },
-      {
-        model: "muse-spark-1.3",
-        displayName: "Muse Spark 1.3",
-        contextWindow: 1048576,
+      }),
+      catalogEntry("muse-spark-1.3", "Muse Spark 1.3", 1048576, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["minimal", "low", "medium", "high", "xhigh", "max"],
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "meta",
   },
   {
-    name: "DeepInfra",
-    websiteUrl: "https://deepinfra.com",
-    apiKeyUrl: "https://deepinfra.com/dash/api_keys",
+    ...namedProvider("DeepInfra"),
     auth: generateThirdPartyAuth(""),
     // 官方 Responses 文档（docs.deepinfra.com/api-reference/responses/
     // openai-responses.md，2026-10-14 核对）路径为 POST /v1/responses，Bearer
@@ -3962,43 +3075,31 @@ requires_openai_auth = true`,
     // 无需 defaultReasoningLevel。窗口取 https://api.deepinfra.com/models/<id>
     // 同日元数据。首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-        displayName: "DeepSeek V4.1 Flash 1017",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "moonshotai/Kimi-K3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "zai-org/GLM-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "zai-org/GLM-5.3-Flash",
-        displayName: "GLM-5.3 Flash",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
+      catalogEntry(
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "DeepSeek V4.1 Flash 1017",
+        1048576,
+        reasoning(["low", "high", "max"], ["text"]),
+      ),
+      catalogEntry(
+        "moonshotai/Kimi-K3",
+        "Kimi K3",
+        1048576,
+        reasoning(["low", "high", "max"], ["text", "image"]),
+      ),
+      catalogEntry("zai-org/GLM-5.3", "GLM-5.3", 1048576, reasoning(["low", "high", "max"], ["text"])),
+      catalogEntry(
+        "zai-org/GLM-5.3-Flash",
+        "GLM-5.3 Flash",
+        1048576,
+        reasoning(["low", "high", "max"], ["text", "image"]),
+      ),
     ]),
     category: "aggregator",
     icon: "deepinfra",
   },
   {
-    name: "Vercel AI Gateway",
-    websiteUrl: "https://vercel.com/ai-gateway",
-    apiKeyUrl:
-      "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys",
+    ...namedProvider("Vercel AI Gateway"),
     auth: generateThirdPartyAuth(""),
     // 官方 Codex 接入文档（vercel.com/docs/ai-gateway/coding-agents/openai-codex，
     // 2026-10-14 核对）：base 为 /codex/v1、wire_api 只能是 responses，默认模型
@@ -4021,54 +3122,37 @@ requires_openai_auth = true`,
     // "high" 一致，无需 defaultReasoningLevel。首行 = 默认模型，须与 config 的
     // model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "openai/gpt-6-astra",
-        displayName: "GPT-6 Astra",
-        contextWindow: 272000,
+      catalogEntry("openai/gpt-6-astra", "GPT-6 Astra", 272000, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
-      },
-      {
-        model: "openai/gpt-6.1-sol",
-        displayName: "GPT-6.1 Sol",
-        contextWindow: 272000,
+      }),
+      catalogEntry("openai/gpt-6.1-sol", "GPT-6.1 Sol", 272000, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
-      },
-      {
-        model: "openai/gpt-6-luna",
-        displayName: "GPT-6 Luna",
-        contextWindow: 272000,
+      }),
+      catalogEntry("openai/gpt-6-luna", "GPT-6 Luna", 272000, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
-      },
-      {
-        model: "anthropic/claude-sonnet-5.5",
-        displayName: "Claude Sonnet 5.5",
-        contextWindow: 1000000,
+      }),
+      catalogEntry("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5", 1000000, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "medium", "high", "xhigh"],
-      },
-      {
-        model: "anthropic/claude-opus-5.5",
-        displayName: "Claude Opus 5.5",
-        contextWindow: 1000000,
+      }),
+      catalogEntry("anthropic/claude-opus-5.5", "Claude Opus 5.5", 1000000, {
         inputModalities: ["text", "image"],
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "medium", "high", "xhigh"],
-      },
+      }),
     ]),
     category: "aggregator",
     icon: "vercel",
   },
   {
-    name: "Nebius Token Factory",
-    websiteUrl: "https://nebius.com/token-factory",
-    apiKeyUrl: "https://tokenfactory.nebius.com/project/api-keys",
+    ...namedProvider("Nebius Token Factory"),
     auth: generateThirdPartyAuth(""),
     // 官方 base 为 https://api.tokenfactory.nebius.com/v1（docs.tokenfactory.
     // nebius.com/switch.md，2026-10-14 核对），OpenAPI（api.tokenfactory.
@@ -4092,63 +3176,34 @@ requires_openai_auth = true`,
     // Kimi K2.7 Code 目录 type 为 text2text、use_cases 却含 image，保守按纯文本。
     // 首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "zai-org/GLM-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1024000,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "zai-org/GLM-5.3-Flash",
-        displayName: "GLM-5.3-Flash",
-        contextWindow: 1024000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "moonshotai/Kimi-K3",
-        displayName: "Kimi K3",
-        contextWindow: 1024000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "moonshotai/Kimi-K2.7-Code",
-        displayName: "Kimi K2.7 Code",
-        contextWindow: 262144,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "deepseek-ai/DeepSeek-V4.1-Flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1048000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "MiniMaxAI/MiniMax-M3.1-Flash",
-        displayName: "MiniMax M3.1 Flash",
-        contextWindow: 1049000,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
+      catalogEntry("zai-org/GLM-5.3", "GLM-5.3", 1024000, reasoning(["high"], ["text"])),
+      catalogEntry(
+        "zai-org/GLM-5.3-Flash",
+        "GLM-5.3-Flash",
+        1024000,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry("moonshotai/Kimi-K3", "Kimi K3", 1024000, reasoning(["high"], ["text", "image"])),
+      catalogEntry("moonshotai/Kimi-K2.7-Code", "Kimi K2.7 Code", 262144, reasoning(["high"], ["text"])),
+      catalogEntry(
+        "deepseek-ai/DeepSeek-V4.1-Flash",
+        "DeepSeek V4.1 Flash",
+        1048000,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "MiniMaxAI/MiniMax-M3.1-Flash",
+        "MiniMax M3.1 Flash",
+        1049000,
+        reasoning(["high"], ["text"]),
+      ),
     ]),
     category: "aggregator",
     icon: "nebius",
   },
   {
-    name: "ClinePass",
-    websiteUrl: "https://docs.cline.bot/getting-started/clinepass",
-    apiKeyUrl: "https://app.cline.bot",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "clinepass",
-      "https://api.cline.bot/api/v1",
-      "cline-pass/kimi-k3.1-pro",
-    ),
-    endpointCandidates: ["https://api.cline.bot/api/v1"],
+    ...namedProvider("ClinePass"),
+    ...codexEndpoint("clinepass", "https://api.cline.bot/api/v1", "cline-pass/kimi-k3.1-pro"),
     // 官方只有 OpenAI Chat 端点（docs.cline.bot/getting-started/clinepass），
     // 非流式响应包在 {data:{choices}} 里（#5658），转换层已兼容
     apiFormat: "openai_chat",
@@ -4158,90 +3213,58 @@ requires_openai_auth = true`,
       // 窗口与模态按 models.dev 的 cline-pass 供应商；其中还没有的 Kimi K3.1
       // Pro 按 models.dev 原厂条目，MiniMax M3.1 Flash 按本仓 Pi 模型目录。
       // 首行 = 默认模型，须与 config 的 model 一致
-      {
-        model: "cline-pass/kimi-k3.1-pro",
-        displayName: "Kimi K3.1 Pro",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/glm-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1000000,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/glm-5.3-flash",
-        displayName: "GLM-5.3 Flash",
-        contextWindow: 1000000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/kimi-k3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/deepseek-v4-pro",
-        displayName: "DeepSeek V4 Pro",
-        contextWindow: 1000000,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/deepseek-v4.1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1000000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/qwen3.8-max",
-        displayName: "Qwen3.8 Max",
-        contextWindow: 1000000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/qwen3.7-plus",
-        displayName: "Qwen3.7 Plus",
-        contextWindow: 1000000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/minimax-m3",
-        displayName: "MiniMax M3",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/minimax-m3.1-flash",
-        displayName: "MiniMax M3.1 Flash",
-        contextWindow: 1000000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/mimo-v2.6-pro",
-        displayName: "MiMo V2.6 Pro",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "cline-pass/mimo-v2.6-flash",
-        displayName: "MiMo V2.6 Flash",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
+      catalogEntry(
+        "cline-pass/kimi-k3.1-pro",
+        "Kimi K3.1 Pro",
+        1048576,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry("cline-pass/glm-5.3", "GLM-5.3", 1000000, reasoning(["high"], ["text"])),
+      catalogEntry(
+        "cline-pass/glm-5.3-flash",
+        "GLM-5.3 Flash",
+        1000000,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry("cline-pass/kimi-k3", "Kimi K3", 1048576, reasoning(["high"], ["text", "image"])),
+      catalogEntry("cline-pass/deepseek-v4-pro", "DeepSeek V4 Pro", 1000000, reasoning(["high"], ["text"])),
+      catalogEntry(
+        "cline-pass/deepseek-v4.1-flash",
+        "DeepSeek V4.1 Flash",
+        1000000,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "cline-pass/qwen3.8-max",
+        "Qwen3.8 Max",
+        1000000,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "cline-pass/qwen3.7-plus",
+        "Qwen3.7 Plus",
+        1000000,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry("cline-pass/minimax-m3", "MiniMax M3", 1048576, reasoning(["high"], ["text", "image"])),
+      catalogEntry(
+        "cline-pass/minimax-m3.1-flash",
+        "MiniMax M3.1 Flash",
+        1000000,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "cline-pass/mimo-v2.6-pro",
+        "MiMo V2.6 Pro",
+        1048576,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "cline-pass/mimo-v2.6-flash",
+        "MiMo V2.6 Flash",
+        1048576,
+        reasoning(["high"], ["text", "image"]),
+      ),
     ]),
     // Cline API 只文档化了回传 delta.reasoning，没有文档化思考开关 / effort
     // 参数；显式覆盖，阻止后端按 GLM / Kimi 等模型名注入原厂 thinking 字段
@@ -4256,9 +3279,7 @@ requires_openai_auth = true`,
     icon: "cline",
   },
   {
-    name: "Groq",
-    websiteUrl: "https://groq.com",
-    apiKeyUrl: "https://console.groq.com/keys",
+    ...namedProvider("Groq"),
     auth: generateThirdPartyAuth(""),
     // OpenAI 兼容 base 为 https://api.groq.com/openai/v1（console.groq.com/
     // docs/openai，2026-10-14 核对），Bearer 鉴权
@@ -4278,20 +3299,18 @@ requires_openai_auth = true`,
     // 后端保留模板默认 high，与 config 的 model_reasoning_effort = "high" 一致，
     // 无需 defaultReasoningLevel。首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "openai/gpt-oss-120b",
-        displayName: "GPT-OSS 120B",
-        contextWindow: 131072,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "medium", "high"],
-      },
-      {
-        model: "openai/gpt-oss-20b",
-        displayName: "GPT-OSS 20B",
-        contextWindow: 131072,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "medium", "high"],
-      },
+      catalogEntry(
+        "openai/gpt-oss-120b",
+        "GPT-OSS 120B",
+        131072,
+        reasoning(["low", "medium", "high"], ["text"]),
+      ),
+      catalogEntry(
+        "openai/gpt-oss-20b",
+        "GPT-OSS 20B",
+        131072,
+        reasoning(["low", "medium", "high"], ["text"]),
+      ),
     ]),
     // gpt-oss 始终思考，只接受 reasoning_effort: low/medium/high，无思考开关；
     // 不支持 reasoning_format，推理内容放在 message.reasoning
@@ -4308,9 +3327,7 @@ requires_openai_auth = true`,
     icon: "groq",
   },
   {
-    name: "SambaNova",
-    websiteUrl: "https://sambanova.ai",
-    apiKeyUrl: "https://cloud.sambanova.ai/apis",
+    ...namedProvider("SambaNova"),
     auth: generateThirdPartyAuth(""),
     // 官方 Codex 接入文档（docs.sambanova.ai/docs/en/integrations/codex，
     // 2026-10-14 核对）：base_url = https://api.sambanova.ai/v1、
@@ -4335,28 +3352,14 @@ requires_openai_auth = true`,
     // defaultReasoningLevel。窗口取公开 /v1/models 同日值，两款均只收文字。
     // 首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "MiniMax-M3",
-        displayName: "MiniMax-M3",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "gpt-oss-120b",
-        displayName: "gpt-oss-120b",
-        contextWindow: 131072,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "medium", "high"],
-      },
+      catalogEntry("MiniMax-M3", "MiniMax-M3", 1048576, reasoning(["high"], ["text"])),
+      catalogEntry("gpt-oss-120b", "gpt-oss-120b", 131072, reasoning(["low", "medium", "high"], ["text"])),
     ]),
     category: "cloud_provider",
     icon: "sambanova",
   },
   {
-    name: "DigitalOcean",
-    websiteUrl: "https://www.digitalocean.com/products/ai-platform",
-    apiKeyUrl: "https://cloud.digitalocean.com/model-studio/manage-keys",
+    ...namedProvider("DigitalOcean"),
     auth: generateThirdPartyAuth(""),
     // 官方 Coding Agents 文档的 Codex 段（docs.digitalocean.com/products/
     // inference/how-to/use-with-coding-agents，2026-10-14 核对）：
@@ -4385,43 +3388,26 @@ requires_openai_auth = true`,
     // pricing）。Tier 1 / Tier 2 账号只能用 gpt-oss，GPT-6.1 Sol 须 Tier 3+。
     // 首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "openai-gpt-6-1-sol",
-        displayName: "GPT-6.1 Sol",
-        contextWindow: 1050000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
-      },
-      {
-        model: "glm-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "deepseek-v4.1-flash-1017",
-        displayName: "DeepSeek V4.1 Flash 1017",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
+      catalogEntry(
+        "openai-gpt-6-1-sol",
+        "GPT-6.1 Sol",
+        1050000,
+        reasoning(["low", "medium", "high", "xhigh", "max"], ["text", "image"]),
+      ),
+      catalogEntry("glm-5.3", "GLM-5.3", 1048576, reasoning(["low", "high", "max"], ["text"])),
+      catalogEntry(
+        "deepseek-v4.1-flash-1017",
+        "DeepSeek V4.1 Flash 1017",
+        1048576,
+        reasoning(["low", "high", "max"], ["text", "image"]),
+      ),
     ]),
     category: "cloud_provider",
     icon: "digitalocean",
   },
   {
-    name: "Hugging Face",
-    websiteUrl: "https://huggingface.co/inference/models",
-    apiKeyUrl:
-      "https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "huggingface",
-      "https://router.huggingface.co/v1",
-      "zai-org/GLM-5.3:baseten",
-    ),
-    endpointCandidates: ["https://router.huggingface.co/v1"],
+    ...namedProvider("Hugging Face"),
+    ...codexEndpoint("huggingface", "https://router.huggingface.co/v1", "zai-org/GLM-5.3:baseten"),
     // 官方 Codex 接入文档写的是 wire_api = "responses"（huggingface.co/docs/
     // inference-providers/integrations/codex，2026-10-14 核对），但 router 的
     // Responses 是架在 Chat 上的翻译层（github.com/huggingface/responses.js
@@ -4435,34 +3421,25 @@ requires_openai_auth = true`,
       // router.huggingface.co/v1/models 对 Baseten 的声明（2026-10-14 快照）。
       // 平台不按模型声明思考开关与 effort 档位，只列单档 high。首行 = 默认模型，
       // 须与 config 的 model 一致
-      {
-        model: "zai-org/GLM-5.3:baseten",
-        displayName: "GLM-5.3 (Baseten)",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "zai-org/GLM-5.3-Flash:baseten",
-        displayName: "GLM-5.3 Flash (Baseten)",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "moonshotai/Kimi-K3:baseten",
-        displayName: "Kimi K3 (Baseten)",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["high"],
-      },
-      {
-        model: "deepseek-ai/DeepSeek-V4.1-Flash-1017:baseten",
-        displayName: "DeepSeek V4.1 Flash 1017 (Baseten)",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["high"],
-      },
+      catalogEntry("zai-org/GLM-5.3:baseten", "GLM-5.3 (Baseten)", 1048576, reasoning(["high"], ["text"])),
+      catalogEntry(
+        "zai-org/GLM-5.3-Flash:baseten",
+        "GLM-5.3 Flash (Baseten)",
+        1048576,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "moonshotai/Kimi-K3:baseten",
+        "Kimi K3 (Baseten)",
+        1048576,
+        reasoning(["high"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017:baseten",
+        "DeepSeek V4.1 Flash 1017 (Baseten)",
+        1048576,
+        reasoning(["high"], ["text"]),
+      ),
     ]),
     // 平台不按模型声明思考开关与 effort 语义：照 Novita，不下发推理控制参数
     codexChatReasoning: {
@@ -4476,9 +3453,7 @@ requires_openai_auth = true`,
     icon: "huggingface",
   },
   {
-    name: "Fireworks AI",
-    websiteUrl: "https://fireworks.ai",
-    apiKeyUrl: "https://app.fireworks.ai/settings/users/api-keys",
+    ...namedProvider("Fireworks AI"),
     auth: generateThirdPartyAuth(""),
     // 官方各客户端接入文档的 Codex 段（docs.fireworks.ai/nexus/harnesses，
     // 2026-10-14 核对）：base_url = https://api.fireworks.ai/inference/v1、
@@ -4507,34 +3482,30 @@ requires_openai_auth = true`,
     // defaultReasoningLevel。窗口与输入模态取各模型页与定价页（同日）。
     // 首行 = 默认模型，须与 config 的 model 一致
     modelCatalog: modelCatalog([
-      {
-        model: "accounts/fireworks/models/glm-5p3",
-        displayName: "GLM 5.3",
-        contextWindow: 1048576,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "accounts/fireworks/models/kimi-k3",
-        displayName: "Kimi K3",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["none", "low", "high", "max"],
-      },
-      {
-        model: "accounts/fireworks/models/deepseek-v4p1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1000000,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["none", "low", "high", "max"],
-      },
-      {
-        model: "accounts/fireworks/models/glm-5p3-flash",
-        displayName: "GLM 5.3 Flash",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["low", "high", "max"],
-      },
+      catalogEntry(
+        "accounts/fireworks/models/glm-5p3",
+        "GLM 5.3",
+        1048576,
+        reasoning(["low", "high", "max"], ["text"]),
+      ),
+      catalogEntry(
+        "accounts/fireworks/models/kimi-k3",
+        "Kimi K3",
+        1048576,
+        reasoning(["none", "low", "high", "max"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "accounts/fireworks/models/deepseek-v4p1-flash",
+        "DeepSeek V4.1 Flash",
+        1000000,
+        reasoning(["none", "low", "high", "max"], ["text", "image"]),
+      ),
+      catalogEntry(
+        "accounts/fireworks/models/glm-5p3-flash",
+        "GLM 5.3 Flash",
+        1048576,
+        reasoning(["low", "high", "max"], ["text", "image"]),
+      ),
     ]),
     category: "cloud_provider",
     icon: "fireworks",
@@ -4568,26 +3539,18 @@ requires_openai_auth = true`,
     // 仍推理官方未写）。首行 = 默认模型，须与 config 的 model 一致。以上风险
     // 未经真 Key 冒烟，2026-11-06 起照常展示（不再隐藏）
     modelCatalog: modelCatalog([
-      {
-        model: "mistral-large-4",
-        displayName: "Mistral Large 4",
-        contextWindow: 1000000,
+      catalogEntry("mistral-large-4", "Mistral Large 4", 1000000, {
         inputModalities: ["text", "image"],
-      },
-      {
-        model: "mistral-small-2603",
-        displayName: "Mistral Small 4",
-        contextWindow: 256000,
+      }),
+      catalogEntry("mistral-small-2603", "Mistral Small 4", 256000, {
         inputModalities: ["text", "image"],
-      },
+      }),
     ]),
     category: "cn_official",
     icon: "mistral",
   },
   {
-    name: "Cloudflare AI Gateway",
-    websiteUrl: "https://developers.cloudflare.com/ai-gateway/",
-    apiKeyUrl: "https://dash.cloudflare.com/profile/api-tokens",
+    ...namedProvider("Cloudflare AI Gateway"),
     auth: generateThirdPartyAuth(""),
     // 官方 Codex 接入页（developers.cloudflare.com/ai-gateway/integrations/
     // coding-agents/openai-codex，2026-10-14 核对）：base_url 为 …/v1/<账户 ID>/
@@ -4612,16 +3575,9 @@ requires_openai_auth = true`,
     name: "OpenCode Go",
     family: "opencode",
     planKey: "coding",
-    websiteUrl: "https://opencode.ai/go",
-    apiKeyUrl: "https://opencode.ai/go",
+    ...providerLinks["OpenCode Go"],
     partnerPromotionKey: "opencode_go",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "opencode_go",
-      "https://opencode.ai/zen/go/v1",
-      "glm-5.3",
-    ),
-    endpointCandidates: ["https://opencode.ai/zen/go/v1"],
+    ...codexEndpoint("opencode_go", "https://opencode.ai/zen/go/v1", "glm-5.3"),
     apiFormat: "openai_chat",
     // OpenCode Zen 网关：统一接受顶层 reasoning_effort（其自家客户端同款参数），
     // 但合法档位逐模型（见各条目 reasoningLevels，镜像 models.dev；opencode
@@ -4638,40 +3594,24 @@ requires_openai_auth = true`,
     modelCatalog: modelCatalog([
       // https://opencode.ai/docs/go/ 确认以下新模型均走 Chat；窗口/模态/档位
       // 同步其官方依赖 https://models.dev/api.json（2026-09-10）。
-      {
-        model: "glm-5.3",
-        displayName: "GLM 5.3",
-        contextWindow: 1000000,
+      catalogEntry("glm-5.3", "GLM 5.3", 1000000, {
         inputModalities: ["text"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
-      {
-        model: "glm-5.3-flash",
-        displayName: "GLM 5.3 Flash",
-        contextWindow: 1000000,
+      }),
+      catalogEntry("glm-5.3-flash", "GLM 5.3 Flash", 1000000, {
         inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
-      },
-      {
-        model: "kimi-k3.1-pro",
-        displayName: "Kimi K3.1 Pro",
-        contextWindow: 1048576,
-        inputModalities: ["text", "image"],
-        reasoningLevels: ["max"],
-      },
-      {
-        model: "deepseek-v4.1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1048576,
-        reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "mimo-v2.6-pro",
-        displayName: "MiMo V2.6 Pro",
-        contextWindow: 1048576,
-      },
+      }),
+      catalogEntry("kimi-k3.1-pro", "Kimi K3.1 Pro", 1048576, reasoning(["max"], ["text", "image"])),
+      catalogEntry(
+        "deepseek-v4.1-flash",
+        "DeepSeek V4.1 Flash",
+        1048576,
+        reasoning(["low", "high", "max"]),
+      ),
+      catalogEntry("mimo-v2.6-pro", "MiMo V2.6 Pro", 1048576),
     ]),
     category: "third_party",
     icon: "opencode",
@@ -4687,13 +3627,7 @@ requires_openai_auth = true`,
     planKey: "payg",
     websiteUrl: "https://opencode.ai/zen",
     apiKeyUrl: "https://opencode.ai/auth",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "opencode_zen",
-      "https://opencode.ai/zen/v1",
-      "gpt-6-sol",
-    ),
-    endpointCandidates: ["https://opencode.ai/zen/v1"],
+    ...codexEndpoint("opencode_zen", "https://opencode.ai/zen/v1", "gpt-6-sol"),
     category: "aggregator",
     icon: "opencode",
     iconColor: "#211E1E",
@@ -4734,16 +3668,8 @@ requires_openai_auth = true`,
     icon: "genesis",
   },
   {
-    name: "CherryIN",
-    websiteUrl: "https://open.cherryin.ai",
-    apiKeyUrl: "https://open.cherryin.ai/console/token",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "cherryin",
-      "https://open.cherryin.net/v1",
-      "openai/gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://open.cherryin.net/v1"],
+    ...namedProvider("CherryIN"),
+    ...codexEndpoint("cherryin", "https://open.cherryin.net/v1", "openai/gpt-6.1-sol"),
     category: "aggregator",
     icon: "cherryin",
   },
@@ -4761,9 +3687,7 @@ requires_openai_auth = true`,
     icon: "relaxcode",
   },
   {
-    name: "E-FlowCode",
-    websiteUrl: "https://e-flowcode.cc",
-    apiKeyUrl: "https://e-flowcode.cc",
+    ...namedProvider("E-FlowCode"),
     auth: {
       OPENAI_API_KEY: "",
     },
@@ -4784,9 +3708,7 @@ model_auto_compact_token_limit = 9000000`,
     iconColor: "#000000",
   },
   {
-    name: "PIPELLM",
-    websiteUrl: "https://code.pipellm.ai",
-    apiKeyUrl: "https://code.pipellm.ai/login?ref=uvw650za",
+    ...namedProvider("PIPELLM"),
     auth: {
       OPENAI_API_KEY: "",
     },
@@ -4804,9 +3726,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     icon: "pipellm",
   },
   {
-    name: "OpenRouter",
-    websiteUrl: "https://openrouter.ai",
-    apiKeyUrl: "https://openrouter.ai/keys",
+    ...namedProvider("OpenRouter"),
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
       "openrouter",
@@ -4818,47 +3738,26 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     iconColor: "#6566F1",
   },
   {
-    name: "TheRouter",
-    websiteUrl: "https://therouter.ai",
-    apiKeyUrl: "https://dashboard.therouter.ai",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "therouter",
-      "https://api.therouter.ai/v1",
-      "openai/gpt-6.1-sol",
-    ),
-    endpointCandidates: ["https://api.therouter.ai/v1"],
+    ...namedProvider("TheRouter"),
+    ...codexEndpoint("therouter", "https://api.therouter.ai/v1", "openai/gpt-6.1-sol"),
     category: "aggregator",
     icon: "therouter",
   },
   {
-    name: "JieKou AI",
-    websiteUrl: "https://jiekou.ai/#model-library",
-    apiKeyUrl: "https://jiekou.ai/settings/key-management",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
-      "jiekou",
-      "https://api.jiekou.ai/openai/v1",
-      "claude-fable-5-1",
-    ),
-    endpointCandidates: ["https://api.jiekou.ai/openai/v1"],
+    ...namedProvider("JieKou AI"),
+    ...codexEndpoint("jiekou", "https://api.jiekou.ai/openai/v1", "claude-fable-5-1"),
     apiFormat: "openai_chat",
     modelCatalog: modelCatalog([
-      {
-        model: "claude-fable-5-1",
-        displayName: "Claude Fable 5.1",
-        contextWindow: 1000000,
+      catalogEntry("claude-fable-5-1", "Claude Fable 5.1", 1000000, {
         inputModalities: ["text", "image"],
-      },
+      }),
     ]),
     category: "aggregator",
     icon: "jiekou",
     iconColor: "#000000",
   },
   {
-    name: "AICodeWith",
-    websiteUrl: "https://aicodewith.ai",
-    apiKeyUrl: "https://aicodewith.ai/login?tab=register",
+    ...namedProvider("AICodeWith"),
     auth: generateThirdPartyAuth(""),
     // 端点经站长确认为 /v1；官方博客写的 /chatgpt/v1 是文档笔误
     config: generateThirdPartyConfig(
@@ -4875,51 +3774,27 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     name: "Command Code",
     websiteUrl: "https://commandcode.ai",
     apiKeyUrl: "https://commandcode.ai/settings/keys",
-    auth: generateThirdPartyAuth(""),
-    config: generateThirdPartyConfig(
+    ...codexEndpoint(
       "command_code",
       "https://api.commandcode.ai/provider/v1",
       "deepseek/deepseek-v4.1-flash",
     ),
-    endpointCandidates: ["https://api.commandcode.ai/provider/v1"],
     apiFormat: "openai_responses",
     // Claude models are only available on /provider/v1/messages. Keep the
     // Codex Responses catalog limited to models accepted by
     // /provider/v1/responses.
     modelCatalog: modelCatalog([
-      {
-        model: "deepseek/deepseek-v4.1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1000000,
-      },
-      {
-        model: "z-ai/glm-5.3-flash",
-        displayName: "GLM-5.3 Flash",
-        contextWindow: 1048576,
-      },
-      {
-        model: "Qwen/Qwen3.8-Flash",
-        displayName: "Qwen 3.8 Flash",
-        contextWindow: 1000000,
-      },
-      {
-        model: "moonshotai/Kimi-K3.1-Pro",
-        displayName: "Kimi K3.1 Pro",
-        contextWindow: 1048576,
-      },
-      {
-        model: "zai-org/GLM-5.3",
-        displayName: "GLM-5.3",
-        contextWindow: 1000000,
-      },
+      catalogEntry("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash", 1000000),
+      catalogEntry("z-ai/glm-5.3-flash", "GLM-5.3 Flash", 1048576),
+      catalogEntry("Qwen/Qwen3.8-Flash", "Qwen 3.8 Flash", 1000000),
+      catalogEntry("moonshotai/Kimi-K3.1-Pro", "Kimi K3.1 Pro", 1048576),
+      catalogEntry("zai-org/GLM-5.3", "GLM-5.3", 1000000),
     ]),
     category: "third_party",
     icon: "commandcode",
   },
   {
-    name: "模力方舟",
-    websiteUrl: "https://moark.com",
-    apiKeyUrl: "https://moark.com/dashboard/tokens",
+    ...namedProvider("模力方舟"),
     auth: generateThirdPartyAuth(""),
     // 官方文档（CC Switch 快速配置）：Codex 走 /v1 的 Responses 原生协议
     config: generateThirdPartyConfig(
@@ -4958,13 +3833,12 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
       // 日期的 0813、qwen3-coder-plus 已不在目录。kimi-k3.1-pro / qwen3.8-max 的档位
       // 平台未自证，官方档位又与 model_reasoning_effort = "high" 不兼容，先不进 Codex
       // 目录，Kimi 保留仍在目录、档位已实测的 K2.7 Code；flash 沿用 DeepSeek 官方 low/high/max
-      {
-        model: "deepseek-v4.1-flash",
-        displayName: "DeepSeek V4.1 Flash",
-        contextWindow: 1000000,
-        inputModalities: ["text"],
-        reasoningLevels: ["low", "high", "max"],
-      },
+      catalogEntry(
+        "deepseek-v4.1-flash",
+        "DeepSeek V4.1 Flash",
+        1000000,
+        reasoning(["low", "high", "max"], ["text"]),
+      ),
       {
         model: "GLM-5.3",
         displayName: "GLM-5.3",
@@ -4997,8 +3871,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     name: "SoruxGPT",
     family: "soruxgpt",
     planKey: "payg",
-    websiteUrl: "https://ai.soruxgpt.com",
-    apiKeyUrl: "https://ai.soruxgpt.com/console/token",
+    ...providerLinks["SoruxGPT"],
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -5035,9 +3908,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     icon: "soruxgpt",
   },
   {
-    name: "IKunCode",
-    websiteUrl: "https://api.ikuncode.ai",
-    apiKeyUrl: "https://api.ikuncode.ai/console/token",
+    ...namedProvider("IKunCode"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -5052,9 +3923,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     icon: "ikuncode",
   },
   {
-    name: "RunToken",
-    websiteUrl: "https://www.runtoken.ai",
-    apiKeyUrl: "https://www.runtoken.ai/console/token",
+    ...namedProvider("RunToken"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -5069,9 +3938,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     icon: "runtoken",
   },
   {
-    name: "BotCF",
-    websiteUrl: "https://botcf.com",
-    apiKeyUrl: "https://botcf.com/console/token",
+    ...namedProvider("BotCF"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -5084,8 +3951,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
   {
     name: "YYLX",
     nameKey: "providerForm.presets.yylx",
-    websiteUrl: "https://yylx.io",
-    apiKeyUrl: "https://app.yylx.io/keys",
+    ...providerLinks["YYLX"],
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -5101,9 +3967,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     icon: "yylx",
   },
   {
-    name: "TokenFlux",
-    websiteUrl: "https://tokenflux.com",
-    apiKeyUrl: "https://tokenflux.com/keys",
+    ...namedProvider("TokenFlux"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -5118,9 +3982,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     icon: "tokenflux",
   },
   {
-    name: "NekoCode",
-    websiteUrl: "https://nekoapi.ai",
-    apiKeyUrl: "https://nekoapi.ai/token",
+    ...namedProvider("NekoCode"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -5131,9 +3993,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     icon: "nekocode",
   },
   {
-    name: "AIComing",
-    websiteUrl: "https://aicoming.top",
-    apiKeyUrl: "https://aicoming.top/console#keys",
+    ...namedProvider("AIComing"),
     category: "aggregator",
     auth: generateThirdPartyAuth(""),
     config: generateThirdPartyConfig(
@@ -5144,9 +4004,7 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     icon: "aicoming",
   },
   {
-    name: "TokenPlus",
-    websiteUrl: "https://www.tokenplus.cn/",
-    apiKeyUrl: "https://www.tokenplus.cn/workspace",
+    ...namedProvider("TokenPlus"),
     category: "aggregator",
     partnerPromotionKey: "tokenplus",
     icon: "tokenplus",

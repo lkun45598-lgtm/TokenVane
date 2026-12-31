@@ -14,13 +14,12 @@ import {
   Info,
 } from "lucide-react";
 import dayjs from "dayjs";
-import { Button } from "@/tokenvane/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { WorkspaceTimeControls } from "./workspace-time-controls";
 import { formatCompactNumber, formatNumber, usd } from "@/tokenvane/lib/formatters";
 import { clientLabel } from "@/tokenvane/lib/remote-usage";
-import { summarizeEstimate, type UsageRecord } from "@/tokenvane/lib/unified-usage";
-import { selectWorkspaceRows, validTimestamp } from "@/tokenvane/lib/workspace-time";
-import { CLIENT_COLORS, groupWorkspaceRows, machineKey, scopeRows } from "@/tokenvane/lib/usage-workspace";
+import type { UsageRecord } from "@/tokenvane/lib/unified-usage";
+import { CLIENT_COLORS, machineKey, type UsageReport } from "@/tokenvane/lib/usage-workspace";
 import { useUsageWorkspace } from "./usage-workspace-context";
 import { WorkspaceClients, WorkspaceTrend } from "./workspace-charts";
 import { PricingPanel } from "./pricing-panel";
@@ -38,37 +37,19 @@ export function EstimatePage({
   const { i18n } = useTranslation(),
     zh = i18n.language.startsWith("zh");
   const text = (cn: string, en: string) => (zh ? cn : en);
-  const { data, loading, error, unique, overrides, prices, timeWindow, now, scope, refresh } =
+  const { data, loading, error, unique, index, allTime, timeWindow, scope, refresh } =
     useUsageWorkspace();
   useEffect(() => {
-    void refresh(false);
-  }, [refresh]);
+    void refresh(mode === "sources");
+  }, [mode, refresh]);
   // Pricing is global. A project or model selected in analytics must never
   // narrow either the coverage figures or the available rate targets.
-  const today = dayjs(now).tz(timeWindow.timezone).format("YYYY-MM-DD");
-  const dated = useMemo(
-    () =>
-      mode === "sources"
-        ? []
-        : mode === "pricing"
-          ? unique.records.filter((row) => row.date <= today)
-          : selectWorkspaceRows(unique.records, timeWindow),
-    [unique, mode, timeWindow, today],
-  );
-  const rows = useMemo(() => (mode === "pricing" ? dated : scopeRows(dated, scope)), [mode, dated, scope]);
-  const missingTimes = useMemo(
-    () =>
-      (mode === "overview" || mode === "models") && timeWindow.kind === "24h"
-        ? scopeRows(unique.records, scope).filter(
-            (row) =>
-              !validTimestamp(row) && row.date >= timeWindow.startDate && row.date <= timeWindow.endDate,
-          ).length
-        : 0,
-    [mode, timeWindow, unique, scope],
-  );
-  const summary = useMemo(() => summarizeEstimate(rows, overrides, prices), [rows, overrides, prices]);
+  const [showCoverage, setShowCoverage] = useState(false);
+  const result = mode === "sources" ? null : mode === "pricing" ? index.query(allTime) : index.query(timeWindow, scope);
+  const missingTimes = result?.missingTimes ?? 0;
+  const summary = result?.summary;
   const warnings = (data?.warnings.length ?? 0) + unique.invalid + unique.conflicts;
-  const coverage = summary.coverage === null ? "—" : `${(summary.coverage * 100).toFixed(2)}%`;
+  const coverage = summary?.coverage == null ? "—" : `${(summary.coverage * 100).toFixed(2)}%`;
   return (
     <section
       data-testid="estimate-page"
@@ -99,16 +80,16 @@ export function EstimatePage({
         <>
           <WorkspaceSourceSetup onNavigate={onNavigate} />
           <ServersPage onSynced={refresh} />
-          <details className="workspace-panel p-5">
+          <details className="workspace-panel p-5" onToggle={(event) => setShowCoverage(event.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-semibold">
               {text("数据覆盖与诊断", "Coverage & diagnostics")}
             </summary>
             <div className="mt-5">
-              <SourceCoverage />
+              {showCoverage && <SourceCoverage />}
             </div>
           </details>
         </>
-      ) : mode === "pricing" ? (
+      ) : !summary || !result ? null : mode === "pricing" ? (
         <>
           <div className="grid gap-4 content-md:grid-cols-3">
             <InfoCard label={text("单价覆盖率", "Pricing coverage")} value={coverage} />
@@ -215,7 +196,7 @@ export function EstimatePage({
           {mode === "models" ? (
             <ModelUsage groups={summary.models} onPricing={() => onNavigate?.("pricing")} />
           ) : (
-            <Overview dated={dated} rows={rows} summary={summary} onNavigate={onNavigate} />
+            <Overview report={result} onNavigate={onNavigate} />
           )}
         </>
       )}
@@ -257,31 +238,25 @@ function InfoCard({ label, value, description }: { label: string; value: string;
   );
 }
 function Overview({
-  dated,
-  rows,
-  summary,
+  report,
   onNavigate,
 }: {
-  dated: UsageRecord[];
-  rows: UsageRecord[];
-  summary: ReturnType<typeof summarizeEstimate>;
+  report: UsageReport;
   onNavigate?: (view: DashboardView) => void;
 }) {
   const zh = useTranslation().i18n.language.startsWith("zh");
   const text = (cn: string, en: string) => (zh ? cn : en);
-  const { data, overrides, prices, range, timeWindow, scope, setScope, setAnalysisTab } = useUsageWorkspace();
+  const { data, index, timeWindow, scope, setScope, setAnalysisTab } = useUsageWorkspace();
+  const { rows, summary, projects, machines, clients, timeline } = report;
   const [page, setPage] = useState(0);
   const fleet = useMemo(() => {
     if (scope.machine !== "all") return [];
-    const groups = groupWorkspaceRows(
-      scopeRows(dated, { ...scope, machine: "all" }),
-      "machine",
-      overrides,
-      prices,
-    );
+    const groups = machines.map((item) => item.key === "local" ? { ...item, label: text("本机", "Local") } : item);
+    const seen = new Set(groups.map((item) => item.key));
     for (const source of data?.sources ?? []) {
       const key = machineKey(source.id);
-      if (!groups.some((group) => group.key === key))
+      if (!seen.has(key)) {
+        seen.add(key);
         groups.push({
           key,
           label: key === "local" ? text("本机", "Local") : source.label,
@@ -292,37 +267,25 @@ function Overview({
           latest: "",
           models: new Set<string>(),
         });
+      }
     }
     return groups.sort((a, b) =>
       (a.key === "local" ? "0" : a.key).localeCompare(b.key === "local" ? "0" : b.key),
     );
-  }, [dated, overrides, prices, data, zh, scope]);
-  const projects = useMemo(
-    () => (scope.project === "all" ? groupWorkspaceRows(rows, "project", overrides, prices) : []),
-    [rows, overrides, prices, scope.project],
-  );
-  const machineRows = useMemo(
-    () => (scope.machine === "all" ? [] : scopeRows(dated, { ...scope, client: "all" })),
-    [dated, scope],
-  );
-  const clients = useMemo(
-    () => groupWorkspaceRows(machineRows, "client", overrides, prices),
-    [machineRows, overrides, prices],
-  );
-  useEffect(() => {
-    setPage(0);
-  }, [range, scope]);
+  }, [machines, data, zh, scope.machine]);
+  const maxTokens = fleet.reduce((max, item) => Math.max(max, item.tokens), 1);
+  const clientTabs = scope.machine !== "all" && scope.client !== "all"
+    ? index.query(timeWindow, { ...scope, client: "all" }).clients : clients;
+  useEffect(() => setPage(0), [rows]);
   const drill = (machine: string, client = scope.client, project = scope.project) => {
     setScope({ ...scope, machine, client, project });
   };
   return (
     <>
       <div className="analytics-chart-layout">
-        <WorkspaceTrend rows={rows} overrides={overrides} prices={prices} timeWindow={timeWindow} />
+        <WorkspaceTrend timeline={timeline} timeWindow={timeWindow} />
         <WorkspaceClients
-          rows={rows}
-          overrides={overrides}
-          prices={prices}
+          groups={clients}
           onClient={(client) => drill(scope.machine, client, scope.project)}
         />
       </div>
@@ -409,7 +372,7 @@ function Overview({
                   <div
                     className="h-full rounded-full"
                     style={{
-                      width: `${item.tokens ? Math.max(2, (item.tokens / Math.max(...fleet.map((x) => x.tokens), 1)) * 100) : 0}%`,
+                      width: `${item.tokens ? Math.max(2, (item.tokens / maxTokens) * 100) : 0}%`,
                       background: ["#228b7a", "#547aaf", "#b58c58", "#91aa9e"][index % 4],
                     }}
                   />
@@ -423,7 +386,7 @@ function Overview({
           <button aria-pressed={scope.client === "all"} onClick={() => setScope({ ...scope, client: "all" })}>
             {text("全部客户端", "All clients")}
           </button>
-          {clients.map((item) => (
+          {clientTabs.map((item) => (
             <button
               data-testid={`client-${item.key}`}
               key={item.key}
@@ -515,13 +478,13 @@ function Overview({
           ) : null}
           {projects.length > 12 ? (
             <div className="flex items-center justify-end gap-3 border-t border-border p-3 text-xs text-muted-foreground">
-              <Button size="sm" variant="secondary" disabled={!page} onClick={() => setPage(page - 1)}>
+              <Button size="sm" variant="outline" disabled={!page} onClick={() => setPage(page - 1)}>
                 {text("上一页", "Previous")}
               </Button>
               {page + 1} / {Math.ceil(projects.length / 12)}
               <Button
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 disabled={(page + 1) * 12 >= projects.length}
                 onClick={() => setPage(page + 1)}
               >
@@ -533,7 +496,7 @@ function Overview({
       ) : (
         <ModelUsage groups={summary.models} onPricing={() => onNavigate?.("pricing")} />
       )}
-      <UsageRecords rows={rows} />
+      <UsageRecords rows={rows} timezone={timeWindow.timezone} />
       <details className="analytics-methodology">
         <summary>
           <Info className="size-3.5" />
@@ -558,7 +521,7 @@ function Overview({
   );
 }
 
-function UsageRecords({ rows }: { rows: UsageRecord[] }) {
+function UsageRecords({ rows, timezone }: { rows: UsageRecord[]; timezone: string }) {
   const { i18n } = useTranslation(),
     zh = i18n.language.startsWith("zh");
   const [page, setPage] = useState(0);
@@ -568,7 +531,7 @@ function UsageRecords({ rows }: { rows: UsageRecord[] }) {
     () =>
       !open
         ? []
-        : [...rows].sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0) || b.date.localeCompare(a.date)),
+        : [...rows].sort((a, b) => b.date.localeCompare(a.date) || (b.timestamp ?? 0) - (a.timestamp ?? 0)),
     [rows, open],
   );
   return (
@@ -593,7 +556,7 @@ function UsageRecords({ rows }: { rows: UsageRecord[] }) {
           <tbody>
             {sorted.slice(page * 50, (page + 1) * 50).map((row) => (
               <tr key={`${row.sourceId}:${row.id}:${row.model}`}>
-                <td>{row.timestamp ? dayjs(row.timestamp).format("YYYY-MM-DD HH:mm") : row.date}</td>
+                <td>{row.timestamp ? dayjs(row.timestamp).tz(timezone).format("YYYY-MM-DD HH:mm") : row.date}</td>
                 <td>
                   {row.sourceLabel}
                   <span className="block text-muted-foreground">{clientLabel(row.client)}</span>
@@ -612,7 +575,7 @@ function UsageRecords({ rows }: { rows: UsageRecord[] }) {
       </div>
       {rows.length > 50 ? (
         <div className="flex justify-end gap-3 p-3">
-          <Button size="sm" variant="secondary" disabled={!page} onClick={() => setPage(page - 1)}>
+          <Button size="sm" variant="outline" disabled={!page} onClick={() => setPage(page - 1)}>
             {zh ? "上一页" : "Previous"}
           </Button>
           <span>
@@ -620,7 +583,7 @@ function UsageRecords({ rows }: { rows: UsageRecord[] }) {
           </span>
           <Button
             size="sm"
-            variant="secondary"
+            variant="outline"
             disabled={(page + 1) * 50 >= rows.length}
             onClick={() => setPage(page + 1)}
           >

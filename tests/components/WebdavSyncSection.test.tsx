@@ -1,7 +1,8 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import "@testing-library/jest-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 import { WebdavSyncSection } from "@/components/settings/WebdavSyncSection";
 import type { S3SyncSettings, WebDavSyncSettings } from "@/types";
@@ -120,12 +121,7 @@ const baseS3Config: S3SyncSettings = {
 };
 
 function renderSection(config?: WebDavSyncSettings, s3Config?: S3SyncSettings) {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
+  const client = createTestQueryClient("both");
   const view = render(
     <QueryClientProvider client={client}>
       <WebdavSyncSection config={config} s3Config={s3Config} />

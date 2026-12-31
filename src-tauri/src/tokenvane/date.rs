@@ -4,8 +4,8 @@ use chrono_tz::Tz;
 pub fn resolve_app_timezone() -> String {
     std::env::var("CODEX_USAGE_TIMEZONE")
         .ok()
-        .filter(|value| !value.trim().is_empty())
-        .or_else(|| iana_time_zone::get_timezone().ok())
+        .filter(|value| value.parse::<Tz>().is_ok())
+        .or_else(|| iana_time_zone::get_timezone().ok().filter(|zone| zone.parse::<Tz>().is_ok()))
         .unwrap_or_else(|| "UTC".to_string())
 }
 

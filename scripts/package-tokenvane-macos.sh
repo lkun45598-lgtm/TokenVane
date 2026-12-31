@@ -58,6 +58,8 @@ cat > "$stage/使用说明.md" <<'EOF'
 
 将 TokenVane.app 拖入“应用程序”后再打开。从 8.0.1 或更早版本升级，先退出旧版再手动替换。账号、配置和用量在 `~/.tokenvane`。
 
+独立版的配置和备份可从“客户端管理 → 独立配置库”打开。升级前请备份 `~/.tokenvane`、`~/.tokenvane-studio` 和客户端配置。两个库都能修改客户端配置，请勿同时运行两个版本。
+
 在“设置 → 关于”检查更新或关闭提醒。点击“下载并校验”，再确认“安装并重启”。应用目录需要可写，旧版会备份在旁边的 `.tokenvane-backup-*/previous/`。目录只读时请手动安装。
 
 [使用说明](https://github.com/lkun45598-lgtm/TokenVane#readme) · [下载与更新记录](https://github.com/lkun45598-lgtm/TokenVane/releases)

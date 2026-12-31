@@ -2,37 +2,19 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PiProviderForm } from "@/components/providers/forms/PiProviderForm";
 import { parse as parseYaml } from "yaml";
 import { http, HttpResponse } from "msw";
 import { server } from "../msw/server";
-import { renderWithQueryClient as render } from "../utils/testQueryClient";
 import { piProviderPresets } from "@/config/piProviderPresets";
 import {
+  renderPiForm,
   completeModel,
   ompNode,
   openAdvancedOptions,
 } from "./piProviderFormTestHelpers";
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    id,
-    value,
-    onChange,
-    readOnly,
-  }: {
-    id?: string;
-    value: string;
-    onChange: (value: string) => void;
-    readOnly?: boolean;
-  }) => (
-    <textarea
-      id={id}
-      value={value}
-      readOnly={readOnly}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).pi,
 }));
 
 vi.mock("@/components/IconPicker", () => ({
@@ -65,14 +47,7 @@ describe("PiProviderForm", () => {
       ),
     );
     const onSubmit = vi.fn();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save Pi provider"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save Pi provider", { onSubmit });
     await user.click(
       screen.getByRole("button", { name: /^providerPreset\.group\.vendor / }),
     );
@@ -102,14 +77,7 @@ describe("PiProviderForm", () => {
         });
       }),
     );
-    render(
-      <PiProviderForm
-        appId="omp"
-        submitLabel="Save omp provider"
-        onSubmit={() => {}}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save omp provider", { appId: "omp", onSubmit: () => {} });
     const keyInput = screen.getByLabelText("pi.form.providerKey");
 
     // Pi 已有的标识在 omp 里可以用
@@ -131,18 +99,14 @@ describe("PiProviderForm", () => {
   it("offers the Mistral API format in Pi but not in omp", async () => {
     const user = userEvent.setup();
     for (const appId of ["pi", "omp"] as const) {
-      const { unmount } = render(
-        <PiProviderForm
-          appId={appId}
-          submitLabel="Save"
-          onSubmit={() => {}}
-          onCancel={() => {}}
-          initialData={{
-            name: "gateway",
-            settingsConfig: { api: "openai-completions" },
-          }}
-        />,
-      );
+      const { unmount } = renderPiForm("Save", {
+        appId,
+        onSubmit: () => {},
+        initialData: {
+          name: "gateway",
+          settingsConfig: { api: "openai-completions" },
+        },
+      });
       await user.click(document.querySelector("#pi-provider-api-select")!);
       await screen.findByRole("option", { name: "Anthropic Messages" });
       const mistral = screen.queryByRole("option", { name: "Mistral" });
@@ -154,18 +118,14 @@ describe("PiProviderForm", () => {
   });
 
   it("keeps showing an existing omp API value the format list no longer offers", () => {
-    render(
-      <PiProviderForm
-        appId="omp"
-        submitLabel="Save"
-        onSubmit={() => {}}
-        onCancel={() => {}}
-        initialData={{
-          name: "legacy",
-          settingsConfig: { api: "mistral-conversations" },
-        }}
-      />,
-    );
+    renderPiForm("Save", {
+      appId: "omp",
+      onSubmit: () => {},
+      initialData: {
+        name: "legacy",
+        settingsConfig: { api: "mistral-conversations" },
+      },
+    });
     expect(document.querySelector("#pi-provider-api-select")).toHaveTextContent(
       "mistral-conversations",
     );
@@ -173,15 +133,10 @@ describe("PiProviderForm", () => {
 
   it("starts in the same editable custom state as OpenCode", async () => {
     const onSubmitReadyChange = vi.fn();
-    const { container } = render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save preset"
-        onSubmit={() => {}}
-        onCancel={() => {}}
-        onSubmitReadyChange={onSubmitReadyChange}
-      />,
-    );
+    const { container } = renderPiForm("Save preset", {
+      onSubmit: () => {},
+      onSubmitReadyChange,
+    });
 
     // 表单直接铺在添加页里，不再套一层卡片
     expect(container.querySelector("#provider-form")).not.toHaveClass("glass");
@@ -198,14 +153,7 @@ describe("PiProviderForm", () => {
   });
 
   it("uses the OpenCode-style provider hierarchy without per-model endpoints", () => {
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save provider hierarchy"
-        onSubmit={() => {}}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save provider hierarchy", { onSubmit: () => {} });
 
     fireEvent.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -261,14 +209,7 @@ describe("PiProviderForm", () => {
 
   it("uses the shared request-header hierarchy while config JSON stays visible", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save progressive fields"
-        onSubmit={() => {}}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save progressive fields", { onSubmit: () => {} });
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -316,19 +257,14 @@ describe("PiProviderForm", () => {
   it("edits provider compatibility options and keeps JSON synchronized", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="compat-provider"
-        submitLabel="Save compatibility"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{
-          name: "Compatibility provider",
-          settingsConfig: { name: "Compatibility provider" },
-        }}
-      />,
-    );
+    renderPiForm("Save compatibility", {
+      providerId: "compat-provider",
+      onSubmit,
+      initialData: {
+        name: "Compatibility provider",
+        settingsConfig: { name: "Compatibility provider" },
+      },
+    });
 
     openAdvancedOptions();
     const compatibilitySection = document.querySelector("#pi-provider-compat");
@@ -376,14 +312,7 @@ describe("PiProviderForm", () => {
   it("stores Pi-native request headers without mixing them with API-key auth", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save identity"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save identity", { onSubmit });
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -451,16 +380,11 @@ describe("PiProviderForm", () => {
       models: [completeModel("model-a", "Model A")],
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="existing-headers"
-        submitLabel="Save existing headers"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: input.name, settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save existing headers", {
+      providerId: "existing-headers",
+      onSubmit,
+      initialData: { name: input.name, settingsConfig: input },
+    });
 
     openAdvancedOptions();
     expect(
@@ -487,14 +411,7 @@ describe("PiProviderForm", () => {
 
   it("applies a maintained preset without creating a Pi-owned provider key", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save preset"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save preset", { onSubmit });
 
     fireEvent.click(screen.getByText("Kimi", { selector: "span" }));
     fireEvent.change(screen.getByLabelText("pi.form.credential"), {
@@ -520,26 +437,22 @@ describe("PiProviderForm", () => {
 
   it("drops injectV1 when omp discovery leaves openai-models-list", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="omp"
-        submitLabel="Save omp provider"
-        onSubmit={() => {}}
-        onCancel={() => {}}
-        initialData={{
-          name: "gateway",
-          settingsConfig: {
-            baseUrl: "https://gateway.example.com/v3/compat",
-            api: "openai-completions",
-            discovery: {
-              type: "openai-models-list",
-              injectV1: false,
-              timeoutMs: 500,
-            },
+    renderPiForm("Save omp provider", {
+      appId: "omp",
+      onSubmit: () => {},
+      initialData: {
+        name: "gateway",
+        settingsConfig: {
+          baseUrl: "https://gateway.example.com/v3/compat",
+          api: "openai-completions",
+          discovery: {
+            type: "openai-models-list",
+            injectV1: false,
+            timeoutMs: 500,
           },
-        }}
-      />,
-    );
+        },
+      },
+    });
     const configEditor = screen.getByLabelText(
       "providerForm.nativeConfig.title",
     ) as HTMLTextAreaElement;
@@ -565,14 +478,7 @@ describe("PiProviderForm", () => {
   it("writes omp presets without Pi-only fields and edits discovery", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="omp"
-        submitLabel="Save omp preset"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save omp preset", { appId: "omp", onSubmit });
 
     fireEvent.click(screen.getByText("Kimi", { selector: "span" }));
     const configEditor = screen.getByLabelText(
@@ -616,24 +522,20 @@ describe("PiProviderForm", () => {
 
   it("edits omp through its providers node in models.yml", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="omp"
-        providerId="gateway"
-        submitLabel="Save omp provider"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{
-          name: "gateway",
-          settingsConfig: {
-            baseUrl: "https://gateway.example.com/v1",
-            api: "openai-completions",
-            apiKey: "literal-key",
-            models: [{ id: "model-x" }],
-          },
-        }}
-      />,
-    );
+    renderPiForm("Save omp provider", {
+      appId: "omp",
+      providerId: "gateway",
+      onSubmit,
+      initialData: {
+        name: "gateway",
+        settingsConfig: {
+          baseUrl: "https://gateway.example.com/v1",
+          api: "openai-completions",
+          apiKey: "literal-key",
+          models: [{ id: "model-x" }],
+        },
+      },
+    });
     const editor = screen.getByLabelText(
       "providerForm.nativeConfig.title",
     ) as HTMLTextAreaElement;
@@ -679,14 +581,7 @@ describe("PiProviderForm", () => {
 
   it("keeps preset model order without exposing a default-model field", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save preset"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save preset", { onSubmit });
 
     fireEvent.click(screen.getByText("Kimi", { selector: "span" }));
     fireEvent.change(screen.getByLabelText("pi.form.credential"), {
@@ -733,14 +628,7 @@ describe("PiProviderForm", () => {
   });
 
   it("renders validation errors in the form and focuses the invalid field", async () => {
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save invalid preset"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save invalid preset");
 
     fireEvent.click(screen.getByText("Kimi", { selector: "span" }));
     fireEvent.click(
@@ -759,14 +647,7 @@ describe("PiProviderForm", () => {
   // normalization has to wait for the IME to commit (same fix as the Hermes
   // provider ID in #6333).
   it("defers provider key normalization until the IME commits", () => {
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save Pi provider"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save Pi provider");
 
     fireEvent.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),

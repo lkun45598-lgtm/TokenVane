@@ -48,6 +48,7 @@ export function ModelPreview({
   onOpen: (name?: string) => void;
 }) {
   const zh = useTranslation().i18n.language.startsWith("zh");
+  const top = models.slice(0, 5);
   return (
     <section className="workspace-panel home-models" data-testid="home-models">
       <div className="panel-heading">
@@ -67,14 +68,17 @@ export function ModelPreview({
       </div>
       {models.length ? (
         <div className="home-model-list">
-          {models.slice(0, 5).map((item) => {
+          <div className="model-composition" aria-hidden="true">
+            {top.map((model) => (
+              <i key={model.model} style={{ width: total ? model.totalTokens / total * 100 + "%" : 0 }} />
+            ))}
+          </div>
+          {top.map((item) => {
             const share = total ? item.totalTokens / total : 0;
             return (
               <button key={item.model} onClick={() => onOpen(item.model)}>
+                <i aria-hidden="true" />
                 <ModelName name={item.model} />
-                <span className="usage-bar">
-                  <i style={{ width: share * 100 + "%" }} />
-                </span>
                 <strong title={formatNumber(item.totalTokens)}>{compact(item.totalTokens)}</strong>
                 <span className="text-muted-foreground">{formatPercent(share)}</span>
               </button>

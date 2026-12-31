@@ -4,10 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ProviderForm } from "@/components/providers/forms/ProviderForm";
 import { createTestQueryClient } from "../utils/testQueryClient";
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({ value }: { value: string }) => (
-    <textarea readOnly value={value} />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).preview,
 }));
 
 vi.mock("@/components/providers/forms/hooks", async (importOriginal) => {

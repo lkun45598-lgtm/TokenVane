@@ -1,6 +1,7 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PluginEntry } from "@/lib/api/plugins";
@@ -90,9 +91,7 @@ function deferred<T>() {
 }
 
 function renderPage(props: React.ComponentProps<typeof PluginsPage> = {}) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const client = createTestQueryClient();
   return render(
     <QueryClientProvider client={client}>
       <PluginsPage {...props} />

@@ -4,6 +4,9 @@ import { useQueries } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import {
   ArrowRight,
+  CalendarDays,
+  ChartNoAxesCombined,
+  Network,
   Database,
   Layers3,
   Coins,
@@ -23,14 +26,13 @@ import CodexOauthAccountQuota from "@/components/CodexOauthAccountQuota";
 import type { GlobalPage } from "@/lib/navigation";
 import { useUsageWorkspace } from "./components/usage-workspace-context";
 import { EMPTY_SCOPE } from "./lib/usage-workspace";
-import { selectWorkspaceRows, workspaceTimeWindow } from "./lib/workspace-time";
+import { workspaceTimeWindow } from "./lib/workspace-time";
 import { ModelPreview } from "./components/model-usage";
-import { modelBreakdown, summarizeEstimate } from "./lib/unified-usage";
+import { modelBreakdown } from "./lib/unified-usage";
 import { formatCompactNumber, formatNumber, usd } from "./lib/formatters";
 import { WorkspaceTrend } from "./components/workspace-charts";
 import "./workspace.css";
 import { ClientLogo } from "./components/client-logo";
-import { HomeShortcutIcon } from "./components/home-shortcut-icon";
 
 const AUTH_SERVICES: ManagedAuthProvider[] = [
   "codex_oauth",
@@ -51,8 +53,7 @@ export default function HomePage({
     error,
     refresh,
     unique,
-    overrides,
-    prices,
+    index,
     now,
     setRange,
     setScope,
@@ -69,22 +70,12 @@ export default function HomePage({
     [period, today, zone, dayStart],
   );
   const recent = useMemo(
-    () => workspaceTimeWindow("7", zone, dayStart),
+    () => workspaceTimeWindow("7d", zone, dayStart),
     [zone, dayStart],
   );
-  const selected = useMemo(
-    () => selectWorkspaceRows(unique.records, window),
-    [unique, window],
-  );
-  const summary = useMemo(
-    () => summarizeEstimate(selected, overrides, prices),
-    [selected, overrides, prices],
-  );
+  const { summary, clients } = index.query(window);
   const models = useMemo(() => modelBreakdown(summary.models), [summary]);
-  const recentRows = useMemo(
-    () => selectWorkspaceRows(unique.records, recent),
-    [unique, recent],
-  );
+  const { timeline } = index.query(recent);
   useEffect(() => {
     void refresh(false);
   }, [refresh]);
@@ -104,14 +95,6 @@ export default function HomePage({
       })),
     )
     .sort((a, b) => Number(b.is_default) - Number(a.is_default));
-  const clients = useMemo(
-    () => new Set(selected.map((row) => row.client)).size,
-    [selected],
-  );
-  const sources = useMemo(
-    () => new Set(unique.records.map((row) => row.sourceId)).size,
-    [unique],
-  );
   const analyze = (activity = false) => {
     setScope(EMPTY_SCOPE);
     setRange(`${period}:${today}`);
@@ -135,7 +118,7 @@ export default function HomePage({
         title={text("首页", "Home")}
         actions={
           <Button
-            variant="secondary"
+            variant="neutral"
             disabled={loading}
             onClick={() => void refresh()}
           >
@@ -154,13 +137,14 @@ export default function HomePage({
         >
           <div className="home-heading">
             <div>
+              <h2>{text("用量概览", "Usage overview")}</h2>
               <p className="text-xs text-muted-foreground">
+                <CalendarDays size={14} />
                 {localDate.format(zh ? "YYYY年M月D日" : "MMM D, YYYY")} ·{" "}
                 {text("全部设备", "All devices")}
                 {data &&
                   ` · ${text("更新于", "Updated")} ${dayjs(data.scannedAt).tz(zone).format("MM-DD HH:mm")}`}
               </p>
-              <h2>{text("用量概览", "Usage overview")}</h2>
             </div>
             <div
               className="workspace-segment"
@@ -200,7 +184,7 @@ export default function HomePage({
             </div>
           ) : (
             <>
-              {!unique.records.length ? (
+              {data && !unique.records.length ? (
                 <section
                   className="home-onboarding workspace-panel p-6"
                   data-testid="first-data-guide"
@@ -233,82 +217,48 @@ export default function HomePage({
                 </section>
               ) : null}
               <div className="home-metrics" data-testid="home-metrics">
-                <section className="analytics-kpi">
-                  <p>
-                    <Layers3 />
-                    {label} Token
-                  </p>
-                  <strong
-                    data-testid="home-tokens"
-                    title={formatNumber(summary.totalTokens)}
-                  >
-                    {data ? formatCompactNumber(summary.totalTokens) : "—"}
-                  </strong>
-                  <span>
-                    {formatNumber(summary.calls)}{" "}
-                    {text("条已采集记录", "collected records")}
-                  </span>
-                </section>
-                <section className="analytics-kpi">
-                  <p>
-                    <Coins />
-                    {label}
-                    {text("估算费用", " estimated cost")}
-                  </p>
-                  <strong data-testid="home-cost">
-                    {summary.pricedTokens
-                      ? usd(
-                          summary.cost,
-                          summary.cost > 0 && summary.cost < 0.01 ? 4 : 2,
-                        )
-                      : "—"}
-                  </strong>
-                  <span>
-                    {summary.unpricedTokens > 0
-                      ? text(
-                          `${formatCompactNumber(summary.unpricedTokens)} Token 未计价`,
-                          `${formatCompactNumber(summary.unpricedTokens)} tokens unpriced`,
-                        )
-                      : text(
-                          "按模型单价估算 · 非实际账单",
-                          "Model-rate estimate · not an invoice",
-                        )}
-                  </span>
-                </section>
-                <section className="analytics-kpi">
-                  <p>
-                    <DatabaseZap />
-                    {text("缓存命中率", "Cache hit rate")}
-                  </p>
-                  <strong>
-                    {summary.cacheHitRate === null
-                      ? "—"
-                      : (summary.cacheHitRate * 100).toFixed(1) + "%"}
-                  </strong>
-                  <span>
-                    {text("缓存读取", "Cache read")}{" "}
-                    {formatCompactNumber(summary.cachedInputTokens)} Token
-                  </span>
-                </section>
-                <section className="analytics-kpi">
-                  <p>
-                    <Boxes />
-                    {text("使用模型", "Models used")}
-                  </p>
-                  <strong>{data ? models.length : "—"}</strong>
-                  <span>
-                    {summary.sources.length} {text("个来源", "sources")} ·{" "}
-                    {clients} {text("个客户端", "clients")}
-                  </span>
-                </section>
+                {[
+                  {
+                    icon: Layers3, title: label + " Token", testId: "home-tokens",
+                    value: data ? formatCompactNumber(summary.totalTokens) : "—",
+                    exact: formatNumber(summary.totalTokens),
+                    detail: formatNumber(summary.calls) + text(" 条已采集记录", " collected records"),
+                  },
+                  {
+                    icon: Coins, title: label + text("估算费用", " estimated cost"), testId: "home-cost",
+                    value: summary.pricedTokens ? usd(summary.cost, summary.cost > 0 && summary.cost < 0.01 ? 4 : 2) : "—",
+                    exact: summary.pricedTokens ? usd(summary.cost, 6) : undefined,
+                    detail: summary.unpricedTokens > 0
+                      ? formatCompactNumber(summary.unpricedTokens) + text(" Token 未计价", " tokens unpriced")
+                      : text("按模型单价估算 · 非实际账单", "Model-rate estimate · not an invoice"),
+                  },
+                  {
+                    icon: DatabaseZap, title: text("缓存命中率", "Cache hit rate"),
+                    value: summary.cacheHitRate === null ? "—" : (summary.cacheHitRate * 100).toFixed(1) + "%",
+                    detail: text("缓存读取 ", "Cache read ") + formatCompactNumber(summary.cachedInputTokens) + " Token",
+                  },
+                  {
+                    icon: Boxes, title: text("使用模型", "Models used"), value: data ? models.length : "—",
+                    detail: summary.sources.length + text(" 个来源 · ", " sources · ") + clients.length + text(" 个客户端", " clients"),
+                  },
+                ].map(({ icon: Icon, title, testId, value, exact, detail }) => (
+                  <section key={title} className="analytics-kpi">
+                    <p>{title}<Icon aria-hidden="true" /></p>
+                    <strong data-testid={testId} title={exact}>{value}</strong>
+                    <span>{detail}</span>
+                  </section>
+                ))}
               </div>
               <div className="home-content-grid">
                 <WorkspaceTrend
-                  rows={recentRows}
-                  overrides={overrides}
-                  prices={prices}
+                  timeline={timeline}
                   timeWindow={recent}
-                  compact
+                  onExplore={() => {
+                    setScope(EMPTY_SCOPE);
+                    setRange("7d");
+                    setAnalysisTab("overview");
+                    onOpenPage("analytics");
+                  }}
                 />
                 <ModelPreview
                   models={models}
@@ -394,59 +344,20 @@ export default function HomePage({
                 )}
               </section>
               <div className="home-shortcuts">
-                <button
-                  onClick={() => analyze(true)}
-                  aria-label={text("每日活动", "Daily activity")}
-                >
-                  <span className="home-shortcut-icon">
-                    <HomeShortcutIcon kind="activity" />
-                  </span>
-                  <span className="home-shortcut-copy">
-                    <strong>{text("每日活动", "Daily activity")}</strong>
-                    <small>
-                      {text("按天回顾使用情况", "Explore usage day by day")}
-                    </small>
-                  </span>
-                  <ArrowRight className="size-3.5" />
-                </button>
-                <button
-                  onClick={() => onOpenPage("sources")}
-                  aria-label={text("数据来源", "Data sources")}
-                >
-                  <span className="home-shortcut-icon">
-                    <HomeShortcutIcon kind="sources" />
-                  </span>
-                  <span className="home-shortcut-copy">
-                    <strong>{text("数据来源", "Data sources")}</strong>
-                    <small>
-                      {sources} {text("个有记录的来源", "sources with records")}
-                    </small>
-                  </span>
-                  <ArrowRight className="size-3.5" />
-                </button>
-                <button
-                  onClick={() => analyze()}
-                  aria-label={text(
-                    "项目和模型明细",
-                    "Projects & model details",
-                  )}
-                >
-                  <span className="home-shortcut-icon">
-                    <HomeShortcutIcon kind="details" />
-                  </span>
-                  <span className="home-shortcut-copy">
-                    <strong>
-                      {text("项目和模型明细", "Projects & model details")}
-                    </strong>
-                    <small>
-                      {text(
-                        "比较项目与模型用量",
-                        "Compare projects and models",
-                      )}
-                    </small>
-                  </span>
-                  <ArrowRight className="size-3.5" />
-                </button>
+                {[
+                  { id: "activity", icon: CalendarDays, title: text("每日活动", "Daily activity"),
+                    detail: text("按天回顾使用情况", "Explore usage day by day"), open: () => analyze(true) },
+                  { id: "sources", icon: Network, title: text("数据来源", "Data sources"),
+                    detail: index.sources + text(" 个有记录的来源", " sources with records"), open: () => onOpenPage("sources") },
+                  { id: "details", icon: ChartNoAxesCombined, title: text("项目和模型明细", "Projects & model details"),
+                    detail: text("比较项目与模型用量", "Compare projects and models"), open: () => analyze() },
+                ].map(({ id, icon: Icon, title, detail, open }) => (
+                  <button key={id} onClick={open} aria-label={title}>
+                    <span className="home-shortcut-icon"><Icon data-home-shortcut-icon={id} size={19} /></span>
+                    <span className="home-shortcut-copy"><strong>{title}</strong><small>{detail}</small></span>
+                    <ArrowRight size={15} />
+                  </button>
+                ))}
               </div>
             </>
           )}

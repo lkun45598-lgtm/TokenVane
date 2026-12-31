@@ -208,7 +208,7 @@ mod tests {
             let frame = PhysicalSize::new(frame_width, frame_height);
             let (minimum, default) = windows_size_bounds(scale, frame);
             // Windows 的无边框最小整窗不包含 WM_NCCALCSIZE 扣掉的阴影 inset。
-            let system_minimum = LogicalSize::new(1000.0, 640.0).to_physical::<u32>(scale);
+            let system_minimum = LogicalSize::new(1000.0, 720.0).to_physical::<u32>(scale);
             for size in [
                 system_minimum,
                 PhysicalSize::new(system_minimum.width, default.height),
@@ -231,13 +231,14 @@ mod tests {
 
     #[test]
     fn undersized_dimensions_with_shadow_insets_still_recover() {
+        let work = rect(0, 0, 2560, 1440);
         let (minimum, default) = windows_size_bounds(1.25, PhysicalSize::new(20, 11));
-        assert_eq!(default, PhysicalSize::new(1395, 824));
+        assert_eq!(default, PhysicalSize::new(1820, 1211));
         for (width, height, expected_width, expected_height) in [
-            (180, 30, 1395, 824),
-            (0, 0, 1395, 824),
-            (1249, 900, 1395, 900),
-            (1500, 799, 1500, 824),
+            (180, 30, 1820, 1211),
+            (0, 0, 1820, 1211),
+            (1249, 900, 1820, 900),
+            (1500, 899, 1500, 1211),
         ] {
             for position in [Some(PhysicalPosition::new(100, 100)), None] {
                 assert_eq!(
@@ -246,7 +247,7 @@ mod tests {
                             position,
                             size: PhysicalSize::new(width, height),
                         },
-                        WORK,
+                        work,
                         minimum,
                         default,
                     ),
@@ -405,17 +406,22 @@ mod tests {
 
     #[test]
     fn logical_bounds_account_for_dpi_and_window_frame() {
+        let work = rect(0, 0, 2560, 1497);
         let frame = PhysicalSize::new(16, 39);
         let (minimum, default) = windows_size_bounds(1.5, frame);
-        assert_eq!(minimum, PhysicalSize::new(1500, 960));
-        assert_eq!(default, PhysicalSize::new(1666, 1014));
+        assert_eq!(minimum, PhysicalSize::new(1500, 1080));
+        assert_eq!(default, PhysicalSize::new(2176, 1479));
         assert_eq!(
-            fit_into(geometry(100, 100, 180, 30), WORK, minimum, default),
-            Some(geometry(100, 18, 1666, 1014))
+            fit_into(geometry(100, 100, 180, 30), work, minimum, default),
+            Some(geometry(100, 18, 2176, 1479))
         );
         assert_eq!(
-            fit_into(geometry(100, 18, 1666, 1014), WORK, minimum, default),
+            fit_into(geometry(100, 18, 2176, 1479), work, minimum, default),
             None
+        );
+        assert_eq!(
+            fit_into(geometry(100, 100, 180, 30), WORK, minimum, default),
+            Some(geometry(0, 0, 1920, 1032)),
         );
     }
 

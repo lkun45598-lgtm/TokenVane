@@ -1,4 +1,5 @@
 {
+  "tokenvane": {"analytics": "기기별 통합 통계"},
   "app": {
     "title": "CC Switch",
     "description": "Claude Code / Codex / Gemini CLI용 종합 지원 도구"
@@ -4761,6 +4762,7 @@
     },
     "updatedAt": "{{time}} 업데이트됨",
     "clickToRefresh": "다시 확인하려면 클릭하세요",
+    "manualOverview": "아직 할당량 정보가 없습니다. 새로고침하거나 계정 상태를 확인하세요.",
     "manualIdle": "할당량을 조회하려면 새로고침을 클릭하세요",
     "resetCredits": {
       "label": "초기화",

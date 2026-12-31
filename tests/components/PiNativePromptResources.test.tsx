@@ -1,5 +1,6 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import { useRef, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -37,12 +38,7 @@ vi.mock("sonner", () => ({
 }));
 
 const createClient = () =>
-  new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
+  createTestQueryClient("both");
 
 const renderWithQueryClient = (
   ui: ReactNode,

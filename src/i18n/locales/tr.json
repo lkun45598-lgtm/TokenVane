@@ -1,4 +1,5 @@
 {
+  "tokenvane": {"analytics": "Cihazlar arası istatistikler"},
   "app": {
     "title": "CC Switch",
     "description": "Claude Code, Codex ve Gemini CLI için Hepsi Bir Arada Asistan"
@@ -4690,6 +4691,7 @@
     },
     "updatedAt": "{{time}} tarihinde güncellendi",
     "clickToRefresh": "Tekrar kontrol etmek için tıklayın",
+    "manualOverview": "Henüz kota bilgisi yok. Yenileyin veya hesap durumunu kontrol edin.",
     "manualIdle": "Kotayı sorgulamak için yenile düğmesine tıklayın",
     "resetCredits": {
       "label": "Sıfırlanma",

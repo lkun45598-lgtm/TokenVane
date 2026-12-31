@@ -9,10 +9,8 @@ import { createTestQueryClient } from "../utils/testQueryClient";
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({ value }: { value: string }) => (
-    <textarea readOnly value={value} />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).preview,
 }));
 
 const renderHermesForm = (liveProviderIds: string[], providerId?: string) => {

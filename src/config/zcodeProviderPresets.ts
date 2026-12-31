@@ -1,4 +1,6 @@
+import { namedProvider, providerLinks } from "./providerLinks";
 import type { ProviderCategory, ZCodeProviderConfig } from "../types";
+import { apiKeyTemplate } from "./presetFields";
 import type { PresetTheme, TemplateValueConfig } from "./claudeProviderPresets";
 
 /**
@@ -44,8 +46,7 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
   // ===== Z.AI / BigModel (智谱) — Anthropic-compatible coding endpoints =====
   {
     name: "Z.ai API Key",
-    websiteUrl: "https://z.ai",
-    apiKeyUrl: "https://z.ai/subscribe",
+    ...providerLinks["Zhipu GLM en"],
     settingsConfig: {
       name: "Z.ai API Key",
       kind: "anthropic",
@@ -63,13 +64,7 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
     category: "cn_official",
     icon: "zhipu",
     iconColor: "#0F62FE",
-    templateValues: {
-      apiKey: {
-        label: "API Key",
-        placeholder: "",
-        editorValue: "",
-      },
-    },
+    templateValues: apiKeyTemplate(),
   },
   {
     name: "BigModel API Key",
@@ -92,13 +87,7 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
     category: "cn_official",
     icon: "zhipu",
     iconColor: "#0F62FE",
-    templateValues: {
-      apiKey: {
-        label: "API Key",
-        placeholder: "",
-        editorValue: "",
-      },
-    },
+    templateValues: apiKeyTemplate(),
   },
 
   // ===== Other official CN providers observed in ZCode catalog =====
@@ -124,18 +113,10 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
     category: "cn_official",
     icon: "kimi",
     iconColor: "#1783FF",
-    templateValues: {
-      apiKey: {
-        label: "API Key",
-        placeholder: "sk-...",
-        editorValue: "",
-      },
-    },
+    templateValues: apiKeyTemplate("sk-..."),
   },
   {
-    name: "DeepSeek",
-    websiteUrl: "https://platform.deepseek.com",
-    apiKeyUrl: "https://platform.deepseek.com/api_keys",
+    ...namedProvider("DeepSeek"),
     settingsConfig: {
       name: "DeepSeek",
       kind: "anthropic",
@@ -153,13 +134,7 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
     category: "cn_official",
     icon: "deepseek",
     iconColor: "#4D6BFE",
-    templateValues: {
-      apiKey: {
-        label: "API Key",
-        placeholder: "sk-...",
-        editorValue: "",
-      },
-    },
+    templateValues: apiKeyTemplate("sk-..."),
   },
   {
     name: "MiniMax",
@@ -182,13 +157,7 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
     category: "cn_official",
     icon: "minimax",
     iconColor: "#FF6B6B",
-    templateValues: {
-      apiKey: {
-        label: "API Key",
-        placeholder: "",
-        editorValue: "",
-      },
-    },
+    templateValues: apiKeyTemplate(),
   },
   {
     name: "Qwen",
@@ -212,18 +181,10 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
     category: "cn_official",
     icon: "bailian",
     iconColor: "#624AFF",
-    templateValues: {
-      apiKey: {
-        label: "API Key",
-        placeholder: "sk-...",
-        editorValue: "",
-      },
-    },
+    templateValues: apiKeyTemplate("sk-..."),
   },
   {
-    name: "Xiaomi MiMo",
-    websiteUrl: "https://platform.xiaomimimo.com",
-    apiKeyUrl: "https://platform.xiaomimimo.com/#/console/api-keys",
+    ...namedProvider("Xiaomi MiMo"),
     settingsConfig: {
       name: "Xiaomi MiMo",
       kind: "anthropic",
@@ -241,13 +202,7 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
     category: "cn_official",
     icon: "xiaomimimo",
     iconColor: "#000000",
-    templateValues: {
-      apiKey: {
-        label: "API Key",
-        placeholder: "",
-        editorValue: "",
-      },
-    },
+    templateValues: apiKeyTemplate(),
   },
 
   // ===== Custom template =====

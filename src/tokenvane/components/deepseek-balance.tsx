@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {useTranslation} from "react-i18next";
 import {invoke} from "@tauri-apps/api/core";
-import {Button} from "./ui/button";
+import {Button} from "@/components/ui/button";
 type Balance={kind:string;checkedAt:string;items:{currency:string;label:string;amount:string}[]};
 export function DeepSeekBalance({kind}:{kind:"api"|"harness"}){
   const {i18n}=useTranslation(),zh=i18n.language.startsWith("zh");

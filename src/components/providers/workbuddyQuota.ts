@@ -209,7 +209,7 @@ export function creditExpiryLine(
     const key =
       expiresAt === null
         ? "no_expiry"
-        : shortDate(new Date(expiresAt).toISOString(), locale);
+        : shortDate(new Date(expiresAt).toISOString(), locale, now);
     const last = groups[groups.length - 1];
     if (last?.key === key) last.credits += credits;
     else groups.push({ key, at: expiresAt, credits });

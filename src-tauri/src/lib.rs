@@ -1,4 +1,5 @@
 mod tokenvane;
+mod studio;
 mod agy_config;
 #[cfg(all(test, unix))]
 mod agy_smoke_tests;
@@ -585,6 +586,9 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            if let Err(error)=studio::recover(){
+                log::warn!("请核对 Studio 中的未完成事务 {error}");
+            }
             let _ = rustls::crypto::ring::default_provider().install_default();
 
             // 预先刷新 Store 覆盖配置，确保后续路径读取正确（日志/数据库等）
@@ -1584,8 +1588,78 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            studio::clients::studio_get_providers,
+            studio::clients::studio_get_current_provider,
+            studio::clients::studio_get_config_dir,
+            studio::clients::studio_read_live_provider_settings,
+            studio::clients::studio_add_provider,
+            studio::clients::studio_update_provider,
+            studio::clients::studio_switch_provider,
+            studio::clients::studio_delete_provider,
+            studio::clients::studio_get_failover_queue,
+            studio::clients::studio_set_failover_queue,
+            studio::clients::studio_list_profiles,
+            studio::clients::studio_create_profile,
+            studio::clients::studio_update_profile,
+            studio::clients::studio_apply_profile,
+            studio::clients::studio_delete_profile,
+            studio::clients::studio_sync_current_providers_live,
+            studio::clients::studio_get_config_status,
+            studio::clients::studio_import_default_config,
+            studio::cloud::studio_get_sync_settings,
+            studio::cloud::studio_save_sync_settings,
+            studio::cloud::studio_transfer_library,
+            studio::resources::studio_get_mcp_servers,
+            studio::resources::studio_upsert_mcp_server,
+            studio::resources::studio_toggle_mcp_app,
+            studio::resources::studio_delete_mcp_server,
+            studio::resources::studio_import_mcp_from_apps,
+            studio::resources::studio_scan_unmanaged_skills,
+            studio::resources::studio_import_skills_from_apps,
+            studio::resources::studio_get_installed_skills,
+            studio::resources::studio_toggle_skill_app,
+            studio::resources::studio_get_prompts,
+            studio::resources::studio_upsert_prompt,
+            studio::resources::studio_delete_prompt,
+            studio::resources::studio_enable_prompt,
+            studio::resources::studio_get_prompt_file_location,
+            studio::resources::studio_get_current_prompt_file_content,
+            studio::resources::studio_import_prompt_from_file,
+            studio::resources::studio_open_skill_dir,
+            studio::resources::studio_install_skills_from_zip,
+            studio::resources::studio_uninstall_skill_unified,
+            studio::resources::studio_get_skill_backups,
+            studio::resources::studio_restore_skill_backup,
+            studio::sessions::studio_list_sessions,
+            studio::sessions::studio_get_session_messages,
+            studio::sessions::studio_export_session_markdown,
+            studio::sessions::studio_reveal_session_path,
+            studio::utilities::studio_list_daily_memory_files,
+            studio::utilities::studio_delete_daily_memory_file,
+            studio::utilities::studio_open_workspace_directory,
+            studio::utilities::studio_read_workspace_file,
+            studio::utilities::studio_write_workspace_file,
+            studio::utilities::studio_get_tool_versions,
+            studio::utilities::studio_list_installed_plugins,
+            studio::utilities::studio_set_plugin_enabled,
+            studio::utilities::studio_install_plugin,
+            studio::utilities::studio_update_plugin,
+            studio::utilities::studio_uninstall_plugin,
+            studio::utilities::studio_backup_library,
+            studio::utilities::studio_list_backups,
+            studio::utilities::studio_restore_backup,
+            studio::legacy::studio_import_v8_library,
+            studio::legacy::studio_list_legacy_accounts,
+            studio::proxy::studio_get_global_proxy_config,
+            studio::proxy::studio_update_global_proxy_config,
+            studio::proxy::studio_get_proxy_status,
+            studio::proxy::studio_start_proxy_server,
+            studio::proxy::studio_set_proxy_takeover_for_app,
+            studio::proxy::studio_stop_proxy_with_restore,
+            studio::proxy::studio_get_request_logs,
             tokenvane::unified_usage::fetch_unified_usage,
             tokenvane::codex_login::get_codex_native_login,
+            tokenvane::codex_login::save_current_codex_account,
             tokenvane::codex_login::switch_codex_native_login,
             tokenvane::codex_login::import_legacy_codex_accounts,
             tokenvane::unified_usage::save_estimate_rates,
@@ -2121,6 +2195,7 @@ pub fn run() {
 /// 把接上代理的客户端都指回直连（模式和代理路由保留，下次启动再接上），再停止代理。
 /// 客户端不能一直指着代理：开机自启默认关闭，CC Switch 一关客户端就连不上了。
 pub async fn cleanup_before_exit(app_handle: &tauri::AppHandle) {
+    studio::close();
     // 「添加账号」登到一半就退出：写回被临时清空的 agy 登录
     if let Some(agy) = app_handle.try_state::<commands::AgyAccountState>() {
         agy.0.abandon_pending_logins().await;
@@ -2154,6 +2229,7 @@ const SYSTEM_EXIT_CLEANUP_TIMEOUT: std::time::Duration = std::time::Duration::fr
 /// 清理放到异步运行时的线程上跑、主线程限时等：万一里面有步骤要等主线程，超时后照常退出，
 /// 不会把进程卡住。
 fn cleanup_before_system_exit(app_handle: &tauri::AppHandle) {
+    studio::close();
     log::info!("系统终止应用，开始退出清理...");
     let handle = app_handle.clone();
     let task = tauri::async_runtime::spawn(async move { cleanup_before_exit(&handle).await });

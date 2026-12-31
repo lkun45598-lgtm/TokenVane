@@ -744,9 +744,12 @@ select option {background:var(--bg-card);color:var(--text-1);}
 .desktop-sidebar [aria-current="page"],
 .desktop-sidebar [aria-current="page"] > span:first-child,
 .analysis-tabs [aria-selected="true"] { color: var(--action-text); }
-.primary-navigation > button { min-height: calc(var(--h-nav-row) + 10px); border-radius: 9px; }
+.desktop-sidebar > div:first-of-type .text-strong { font-size: 16px; letter-spacing: -.025em; }
+.desktop-sidebar [data-testid="workbench-navigation"] > p { margin: 5px 0 4px; letter-spacing: .075em; font-weight: 500; }
+.primary-navigation > button { min-height: calc(var(--h-nav-row) + 12px); border-radius: 9px; }
+.primary-navigation > button[aria-current="page"] { background: var(--bg-selected); }
 .primary-navigation > button[aria-current="page"] { font-weight: 600; }
-.primary-navigation > button:not(.mx-auto) { padding-inline: 12px; gap: 11px; }
+.primary-navigation > button:not(.mx-auto) { padding-inline: 13px; gap: 12px; margin-inline: 10px; }
 #content-area > header { background: var(--bg-app); }
 #content-area > header > div:first-child > span[aria-hidden] { color: var(--action-text); }
 .analysis-tabs { border-bottom: 1px solid hsl(var(--border)); }

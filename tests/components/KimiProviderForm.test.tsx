@@ -18,22 +18,8 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= vi.fn();
 });
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    id,
-    value,
-    onChange,
-  }: {
-    id: string;
-    value: string;
-    onChange: (text: string) => void;
-  }) => (
-    <textarea
-      id={id}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).identified,
 }));
 
 const config = {

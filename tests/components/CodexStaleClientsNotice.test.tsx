@@ -1,5 +1,6 @@
+import { createTestQueryClient } from "../utils/testQueryClient";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { http, HttpResponse } from "msw";
 import { toast } from "sonner";
@@ -21,9 +22,7 @@ const RESTART = `${TAURI_ENDPOINT}/restart_codex_app_server_daemon`;
 const ACKNOWLEDGE = `${TAURI_ENDPOINT}/acknowledge_codex_stale_clients`;
 
 function renderNotice(staleClients: CodexStaleClients) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  const queryClient = createTestQueryClient("both");
   const invalidate = vi.spyOn(queryClient, "invalidateQueries");
   render(
     <QueryClientProvider client={queryClient}>

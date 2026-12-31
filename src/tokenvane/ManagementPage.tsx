@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LayoutGrid,
@@ -20,6 +20,7 @@ import { DEFAULT_VISIBLE_APPS, orderAppIds } from "@/config/appConfig";
 import "./workspace.css";
 import { CLIENT_APPS } from "./components/client-logo";
 import { useUsageWorkspace } from "./components/usage-workspace-context";
+const Clients = lazy(() => import("@/clients/Clients"));
 
 export default function ManagementPage({
   onSelectApp,
@@ -43,19 +44,28 @@ export default function ManagementPage({
     );
   }, [unique]);
   const [query, setQuery] = useState("");
+  const [library, setLibrary] = useState(false);
   const key = query.trim().toLowerCase();
   const filtered = apps.filter((app) =>
     (app + " " + APP_DISPLAY_NAME[app]).toLowerCase().includes(key),
   );
+  if (library) return <Suspense fallback={<div className="m-auto">{zh ? "加载配置库…" : "Loading library…"}</div>}>
+    <Clients close={() => setLibrary(false)} />
+  </Suspense>;
   return (
     <>
       <AppPageHeader
         icon={<LayoutGrid className="size-5" />}
         title={zh ? "客户端管理" : "Client management"}
         actions={
+          <>
+          <Button variant="secondary" onClick={() => setLibrary(true)}>
+            {zh ? "独立配置库" : "Studio library"}
+          </Button>
           <Button variant="secondary" onClick={() => onOpenPage("apps")}>
             {zh ? "安装与更新" : "Install & update"}
           </Button>
+          </>
         }
       />
       <main

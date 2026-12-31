@@ -168,6 +168,13 @@ pub(crate) async fn switch_codex_native_login(app: tauri::AppHandle, state: taur
 }
 
 #[tauri::command]
+pub(crate) async fn save_current_codex_account(state: tauri::State<'_, AppState>, codex_state: tauri::State<'_, CodexOAuthState>) -> Result<String,String>{
+    let login=snapshot(state.inner())?;
+    let credentials=login.value.as_ref().ok_or("尚未登录 Codex")?;
+    codex_state.0.collect_tokenvane_native_auth(credentials).await.map_err(|_| "无法保存该登录，请先在客户端重新登录".to_string())
+}
+
+#[tauri::command]
 pub(crate) async fn import_legacy_codex_accounts(codex_state: tauri::State<'_, CodexOAuthState>) -> Result<Value, String> {
     codex_state.0.import_tokenvane_accounts(&legacy_source(), &legacy_marker()).await.map_err(|e| crate::error_for_log(&e.to_string()))
 }

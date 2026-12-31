@@ -2,32 +2,14 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PiProviderForm } from "@/components/providers/forms/PiProviderForm";
-import { renderWithQueryClient as render } from "../utils/testQueryClient";
 import {
+  renderPiForm,
   completeModel,
   openAdvancedOptions,
 } from "./piProviderFormTestHelpers";
 
-vi.mock("@/components/JsonEditor", () => ({
-  default: ({
-    id,
-    value,
-    onChange,
-    readOnly,
-  }: {
-    id?: string;
-    value: string;
-    onChange: (value: string) => void;
-    readOnly?: boolean;
-  }) => (
-    <textarea
-      id={id}
-      value={value}
-      readOnly={readOnly}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/JsonEditor", async () => ({
+  default: (await import("../utils/JsonEditorFixture")).pi,
 }));
 
 vi.mock("@/components/IconPicker", () => ({
@@ -47,14 +29,7 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
 
   it("keeps config JSON synchronized with structured fields", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save synchronized preview"
-        onSubmit={() => {}}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save synchronized preview", { onSubmit: () => {} });
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -93,14 +68,7 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
 
   it("keeps an invalid JSON draft authoritative until it is repaired", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save repaired configuration"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save repaired configuration");
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -142,33 +110,27 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
   });
 
   it("does not infer model capabilities when an id-only JSON row is inserted", async () => {
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="existing-provider"
-        submitLabel="Save inserted model"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-        initialData={{
+    renderPiForm("Save inserted model", {
+      providerId: "existing-provider",
+      initialData: {
+        name: "Existing provider",
+        settingsConfig: {
           name: "Existing provider",
-          settingsConfig: {
-            name: "Existing provider",
-            baseUrl: "https://api.example.com/v1",
-            api: "openai-completions",
-            models: [
-              {
-                id: "existing-model",
-                name: "Existing Model",
-                reasoning: true,
-                input: ["text", "image"],
-                contextWindow: 256_000,
-                maxTokens: 32_000,
-              },
-            ],
-          },
-        }}
-      />,
-    );
+          baseUrl: "https://api.example.com/v1",
+          api: "openai-completions",
+          models: [
+            {
+              id: "existing-model",
+              name: "Existing Model",
+              reasoning: true,
+              input: ["text", "image"],
+              contextWindow: 256_000,
+              maxTokens: 32_000,
+            },
+          ],
+        },
+      },
+    });
 
     const configEditor = screen.getByLabelText(
       "provider.configJson",
@@ -195,14 +157,7 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
   it("updates structured fields from config JSON and preserves native fields", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save edited JSON"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save edited JSON", { onSubmit });
 
     await user.click(
       screen.getByRole("button", { name: "providerPreset.custom" }),
@@ -305,14 +260,7 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
 
   it("preserves preset fields across a temporarily invalid JSON draft", async () => {
     const user = userEvent.setup();
-    render(
-      <PiProviderForm
-        appId="pi"
-        submitLabel="Save repaired JSON"
-        onSubmit={vi.fn()}
-        onCancel={() => {}}
-      />,
-    );
+    renderPiForm("Save repaired JSON");
 
     await user.click(screen.getByText("Kimi", { selector: "span" }));
     const configEditor = screen.getByLabelText(
@@ -356,16 +304,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       ],
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="existing-local-provider"
-        submitLabel="Save existing local provider"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: input.name, settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save existing local provider", {
+      providerId: "existing-local-provider",
+      onSubmit,
+      initialData: { name: input.name, settingsConfig: input },
+    });
 
     expect(
       JSON.parse(
@@ -391,16 +334,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
   it("round-trips a minimal explicit built-in provider node without inventing fields", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="anthropic"
-        submitLabel="Save explicit Anthropic"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: "anthropic", settingsConfig: {} }}
-      />,
-    );
+    renderPiForm("Save explicit Anthropic", {
+      providerId: "anthropic",
+      onSubmit,
+      initialData: { name: "anthropic", settingsConfig: {} },
+    });
 
     expect(screen.getByLabelText("provider.configJson")).toHaveValue("{}");
     fireEvent.click(
@@ -429,16 +367,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       futureProviderField: { keep: true },
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="deepseek"
-        submitLabel="Save explicit DeepSeek"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: "deepseek", settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save explicit DeepSeek", {
+      providerId: "deepseek",
+      onSubmit,
+      initialData: { name: "deepseek", settingsConfig: input },
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Save explicit DeepSeek" }),
@@ -455,16 +388,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       futureField: { keep: true },
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="cc-switch-kimi"
-        submitLabel="Save external Kimi node"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: "External Kimi node", settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save external Kimi node", {
+      providerId: "cc-switch-kimi",
+      onSubmit,
+      initialData: { name: "External Kimi node", settingsConfig: input },
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Save external Kimi node" }),
@@ -477,22 +405,17 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
   it("keeps models absent when an edit removes the native models field in JSON", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="openai"
-        submitLabel="Save explicit OpenAI"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{
-          name: "openai",
-          settingsConfig: {
-            models: [{ id: "gpt-5.6-sol" }],
-            futureField: { keep: true },
-          },
-        }}
-      />,
-    );
+    renderPiForm("Save explicit OpenAI", {
+      providerId: "openai",
+      onSubmit,
+      initialData: {
+        name: "openai",
+        settingsConfig: {
+          models: [{ id: "gpt-5.6-sol" }],
+          futureField: { keep: true },
+        },
+      },
+    });
 
     const configEditor = screen.getByLabelText(
       "provider.configJson",
@@ -540,19 +463,14 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       },
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="native-options"
-        submitLabel="Save native options"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{
-          name: String(input.name),
-          settingsConfig: input,
-        }}
-      />,
-    );
+    renderPiForm("Save native options", {
+      providerId: "native-options",
+      onSubmit,
+      initialData: {
+        name: String(input.name),
+        settingsConfig: input,
+      },
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Save native options" }),
@@ -571,16 +489,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       models: [completeModel(" "), completeModel(" model ")],
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="exact-ids"
-        submitLabel="Save exact IDs"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: input.name, settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save exact IDs", {
+      providerId: "exact-ids",
+      onSubmit,
+      initialData: { name: input.name, settingsConfig: input },
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Save exact IDs" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -597,16 +510,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       models: [completeModel("model", "Model")],
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="explicit-false"
-        submitLabel="Save explicit false"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: input.name, settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save explicit false", {
+      providerId: "explicit-false",
+      onSubmit,
+      initialData: { name: input.name, settingsConfig: input },
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Save explicit false" }),
@@ -623,16 +531,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       models: [completeModel("model", "Model")],
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="inherited-api"
-        submitLabel="Save inherited API"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: input.name, settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save inherited API", {
+      providerId: "inherited-api",
+      onSubmit,
+      initialData: { name: input.name, settingsConfig: input },
+    });
 
     expect(document.querySelector("#pi-provider-api-select")).toHaveTextContent(
       "OpenAI Chat Completions",
@@ -655,16 +558,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       models: [completeModel("model", "Model")],
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="unnamed-provider"
-        submitLabel="Save unnamed provider"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: "CC Switch label", settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save unnamed provider", {
+      providerId: "unnamed-provider",
+      onSubmit,
+      initialData: { name: "CC Switch label", settingsConfig: input },
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: "Save unnamed provider" }),
@@ -681,16 +579,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       models: [completeModel("model", "Model")],
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="independent-name-provider"
-        submitLabel="Save independent name"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: "CC Switch label", settingsConfig: input }}
-      />,
-    );
+    renderPiForm("Save independent name", {
+      providerId: "independent-name-provider",
+      onSubmit,
+      initialData: { name: "CC Switch label", settingsConfig: input },
+    });
 
     expect(screen.getByLabelText("provider.name")).toHaveValue(
       "CC Switch label",
@@ -715,16 +608,11 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
       futureField: { preserve: true },
     };
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="managed"
-        submitLabel="Save managed provider"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{ name: "Managed", settingsConfig: initialConfig }}
-      />,
-    );
+    renderPiForm("Save managed provider", {
+      providerId: "managed",
+      onSubmit,
+      initialData: { name: "Managed", settingsConfig: initialConfig },
+    });
 
     for (const button of screen.getAllByRole("button", {
       name: "pi.form.removeModel",
@@ -751,33 +639,28 @@ describe("PiProviderForm JSON sync and native round-trip", () => {
   it("does not expose failover endpoint controls", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
 
-    render(
-      <PiProviderForm
-        appId="pi"
-        providerId="managed"
-        submitLabel="Save managed provider"
-        onSubmit={onSubmit}
-        onCancel={() => {}}
-        initialData={{
+    renderPiForm("Save managed provider", {
+      providerId: "managed",
+      onSubmit,
+      initialData: {
+        name: "Managed",
+        settingsConfig: {
           name: "Managed",
-          settingsConfig: {
-            name: "Managed",
-            api: "openai-responses",
-            baseUrl: "https://api.example.com/v1",
-            models: [completeModel("model", "Model")],
-          },
-          meta: {
-            endpointAutoSelect: true,
-            custom_endpoints: {
-              "https://failover.example/v1": {
-                url: "https://failover.example/v1",
-                addedAt: 1,
-              },
+          api: "openai-responses",
+          baseUrl: "https://api.example.com/v1",
+          models: [completeModel("model", "Model")],
+        },
+        meta: {
+          endpointAutoSelect: true,
+          custom_endpoints: {
+            "https://failover.example/v1": {
+              url: "https://failover.example/v1",
+              addedAt: 1,
             },
           },
-        }}
-      />,
-    );
+        },
+      },
+    });
 
     expect(
       screen.queryByRole("button", { name: "pi.form.manageEndpoints" }),

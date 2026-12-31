@@ -34,7 +34,9 @@ describe('Home account quota presentation',()=>{
     expect(screen.getByRole('button',{name:'刷新 测试账号 的额度'})).toBeDisabled();expect(screen.getAllByRole('progressbar')).toHaveLength(2);
   });
   it('preserves non-current-account refresh restrictions and explains failures',()=>{
-    const refresh=vi.fn();const {rerender}=render(<AccountQuotaOverview {...defaults} refreshDisabled refreshHint="切到这个号后才能查最新额度" onRefresh={refresh}/>);
+    const hint = "切到这个号后才能查最新额度";
+    const refresh=vi.fn();const {rerender}=render(<AccountQuotaOverview {...defaults} refreshDisabled refreshHint={hint} onRefresh={refresh}/>);
+    expect(screen.getByTitle(hint)).toBeVisible();
     fireEvent.click(screen.getByRole('button',{name:'刷新 测试账号 的额度'}));expect(refresh).not.toHaveBeenCalled();
     rerender(<AccountQuotaOverview {...defaults} state={{kind:'failed',reason:'登录已过期'}}/>);
     expect(screen.getByRole('alert')).toHaveTextContent('登录已过期');expect(screen.getByRole('button',{name:'刷新 测试账号 的额度'})).toBeEnabled();
